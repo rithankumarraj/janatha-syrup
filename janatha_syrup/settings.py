@@ -16,7 +16,7 @@ SECRET_KEY = os.environ.get(
 )
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DEBUG', 'True').lower() in ('true', '1', 't')
+DEBUG = os.environ.get('DEBUG', 'False').lower() in ('true', '1', 't')
 
 ALLOWED_HOSTS = os.environ.get(
     'ALLOWED_HOSTS', 
@@ -75,17 +75,42 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'janatha_syrup.wsgi.application'
 
-# Database Configuration (Supabase PostgreSQL via Connection Pooler for Vercel IPv4)
-SUPABASE_DB_URL = 'postgresql://postgres.lovudfobbnfgdaadpndl:mybdys-xezHah-4xytky@aws-0-ap-southeast-2.pooler.supabase.com:6543/postgres?sslmode=require'
-DATABASE_URL = os.environ.get('DATABASE_URL', SUPABASE_DB_URL)
+# Database Configuration (Supabase PostgreSQL via Connection Pooler for Vercel)
+# Set DATABASE_URL in your .env file or Vercel environment variables
+DATABASE_URL = os.environ.get('DATABASE_URL', '')
 
-DATABASES = {
-    'default': dj_database_url.parse(
-        DATABASE_URL,
-        conn_max_age=600,
-        conn_health_checks=True,
-    )
-}
+if DATABASE_URL:
+    try:
+        DATABASES = {
+            'default': dj_database_url.parse(
+                DATABASE_URL,
+                conn_max_age=600,
+                conn_health_checks=True,
+            )
+        }
+    except Exception:
+        DATABASES = {
+            'default': {
+                'ENGINE': 'django.db.backends.sqlite3',
+                'NAME': BASE_DIR / 'db.sqlite3',
+            }
+        }
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
+
+# Fallback to SQLite for local dev if DATABASE_URL is unreachable
+if os.environ.get('USE_SQLITE', '').lower() in ('true', '1'):
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
 
 
 
@@ -110,7 +135,11 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # WhiteNoise configuration for Vercel serverless
 WHITENOISE_USE_FINDERS = True
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedStaticFilesStorage'
+STORAGES = {
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
+    },
+}
 
 # Media files (Uploaded images)
 MEDIA_URL = '/media/'

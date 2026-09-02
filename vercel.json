@@ -12,10 +12,13 @@
   ],
   "routes": [
     {
+      "src": "/static/(.*)",
+      "dest": "janatha_syrup/wsgi.py"
+    },
+    {
       "src": "/(.*)",
       "dest": "janatha_syrup/wsgi.py"
     }
-  ]
+  ],
+  "buildCommand": "bash build_files.sh"
 }
-
-
