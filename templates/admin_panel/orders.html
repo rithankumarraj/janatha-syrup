@@ -1,0 +1,138 @@
+{% extends 'admin_panel/base_admin.html' %}
+{% block title %}Customer Orders{% endblock %}
+{% block page_heading %}Customer Orders{% endblock %}
+
+{% block content %}
+<div class="panel-card">
+    <div class="panel-card-header flex-wrap gap-2">
+        <h6 class="mb-0 fw-bold">All Customer Orders ({{ orders|length }})</h6>
+        <form method="GET" class="d-flex gap-2">
+            <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Order #, name, phone...">
+            <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">All Statuses</option>
+                {% for val, label in status_choices %}
+                <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <button class="btn btn-sm btn-outline-secondary" type="submit">Search</button>
+        </form>
+    </div>
+    <div class="table-responsive d-none d-md-block">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>Order # &amp; Date</th>
+                    <th>Customer</th>
+                    <th>Items</th>
+                    <th>Payment &amp; Total</th>
+                    <th>Status</th>
+                    <th class="text-end">Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for order in orders %}
+                <tr>
+                    <td>
+                        <div class="fw-bold">#{{ order.order_number }}</div>
+                        <small class="text-muted">{{ order.created_at|date:"d M Y, H:i" }}</small>
+                    </td>
+                    <td>
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            <span class="rounded-circle bg-light d-inline-flex align-items-center justify-content-center fw-bold text-muted" style="width:26px;height:26px;font-size:0.7rem;">{{ order.full_name|slice:":2"|upper }}</span>
+                            <span class="fw-semibold">{{ order.full_name }}</span>
+                        </div>
+                        <div class="text-muted">{{ order.phone }} &middot; {{ order.email }}</div>
+                        <small class="text-muted">{{ order.city }}, {{ order.state }} - {{ order.pincode }}</small>
+                    </td>
+                    <td>
+                        {% for item in order.items.all %}
+                        <div>{{ item.product_name }} <span class="text-muted">x{{ item.quantity }}</span></div>
+                        {% empty %}
+                        <span class="text-muted">-</span>
+                        {% endfor %}
+                    </td>
+                    <td>
+                        <div class="fw-bold">&#8377;{{ order.total }}</div>
+                        <small class="text-muted">{{ order.get_payment_method_display }}</small>
+                    </td>
+                    <td>
+                        <div class="mb-1">
+                            <span class="status-pill status-{{ order.status }}">
+                                <span class="status-dot"></span> {{ order.get_status_display }}
+                            </span>
+                        </div>
+                        <form method="POST" class="d-flex gap-1 align-items-center">
+                            {% csrf_token %}
+                            <input type="hidden" name="order_id" value="{{ order.id }}">
+                            <select name="status" class="form-select form-select-sm" style="width: 130px;">
+                                {% for val, label in status_choices %}
+                                <option value="{{ val }}" {% if order.status == val %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                            <button type="submit" class="btn btn-sm btn-danger px-2">Save</button>
+                        </form>
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a href="{% url 'admin_order_detail' order.order_number %}" class="btn btn-sm btn-light border rounded-3">
+                            <i class="bi bi-eye me-1"></i>View
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No orders found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Mobile Cards -->
+    <div class="mobile-card-list d-md-none">
+        {% for order in orders %}
+        <div class="mobile-data-card">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div>
+                    <div class="fw-bold small">#{{ order.order_number }}</div>
+                    <small class="text-muted" style="font-size:0.72rem;">{{ order.created_at|date:"d M Y, H:i" }}</small>
+                </div>
+                <span class="status-pill status-{{ order.status }}" style="font-size:0.72rem;">
+                    <span class="status-dot"></span> {{ order.get_status_display }}
+                </span>
+            </div>
+            <div class="mb-2 small">
+                <div class="fw-semibold">{{ order.full_name }}</div>
+                <div class="text-muted" style="font-size:0.76rem;">{{ order.phone }} &middot; {{ order.city }}, {{ order.state }}</div>
+            </div>
+            <div class="bg-light rounded-3 p-2 mb-2" style="font-size:0.76rem;">
+                {% for item in order.items.all %}
+                <div class="d-flex justify-content-between">
+                    <span>{{ item.product_name }}</span>
+                    <span class="text-muted">x{{ item.quantity }}</span>
+                </div>
+                {% empty %}
+                <span class="text-muted">No items</span>
+                {% endfor %}
+            </div>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <small class="text-muted">{{ order.get_payment_method_display }}</small>
+                <span class="fw-bold">&#8377;{{ order.total }}</span>
+            </div>
+            <form method="POST" class="d-flex gap-2">
+                {% csrf_token %}
+                <input type="hidden" name="order_id" value="{{ order.id }}">
+                <select name="status" class="form-select form-select-sm flex-grow-1">
+                    {% for val, label in status_choices %}
+                    <option value="{{ val }}" {% if order.status == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-sm btn-danger px-3">Update</button>
+                <a href="{% url 'admin_order_detail' order.order_number %}" class="btn btn-sm btn-light border rounded-3">
+                    <i class="bi bi-eye"></i> View
+                </a>
+            </form>
+        </div>
+        {% empty %}
+        <div class="text-center text-muted py-4 small">No orders found.</div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

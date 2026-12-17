@@ -35,9 +35,12 @@
                 <div class="col-lg-7" data-animate="fade-left">
                     <div class="founder-content">
                         <span class="section-badge">Janatha Food Products</span>
-                        <h2 class="about-title">The Visionary Behind <span class="text-gradient">Janatha</span></h2>
-                        <h4 class="founder-subtitle text-muted mb-3">About Dr. P.V. Varadarajan</h4>
+                        <h2 class="about-title">{{ site_settings.about_title|default:"The Visionary Behind Janatha" }}</h2>
+                        <h4 class="founder-subtitle text-muted mb-3">{{ site_settings.about_subtitle|default:"About Dr. P.V. Varadarajan" }}</h4>
                         
+                        {% if site_settings and site_settings.about_content %}
+                        <p class="about-text" style="white-space: pre-line;">{{ site_settings.about_content }}</p>
+                        {% else %}
                         <p class="about-text">
                             In <strong>1960</strong>, <strong>Dr. P.V. Varadarajan</strong> researched on Siddha Medicines and succeeded in earning his <strong>R.I.M.P Doctorate</strong> from the Tamil Nadu Government.
                         </p>
@@ -47,6 +50,7 @@
                         <p class="about-text">
                             In <strong>1961</strong>, he founded this venture along with his two brothers, <strong>P.V. Muthusamy</strong> and <strong>R.V. Ramachandran</strong>, under the name <strong>"Janatha"</strong>. Due to uncompromised product quality, hard work, matchless efforts, sincerity, and God’s grace, Janatha has grown to become one of the largest suppliers of Nannari Syrup, Fruit Juices, and authentic food products across Tamil Nadu and throughout the country.
                         </p>
+                        {% endif %}
 
                         <!-- Founder Highlights / Badges -->
                         <div class="row g-3 mt-3">

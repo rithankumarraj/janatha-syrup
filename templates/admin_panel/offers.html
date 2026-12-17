@@ -1,0 +1,436 @@
+{% extends 'admin_panel/base_admin.html' %}
+{% block title %}Offers & Coupons{% endblock %}
+{% block page_heading %}Offers &amp; Promotions{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="text-muted small fw-medium">Total Offers</div>
+                    <div class="fs-3 fw-bold mt-1">{{ offers|length }}</div>
+                </div>
+                <div class="stat-icon" style="background: #eff6ff; color: #2563eb;"><i class="bi bi-tags"></i></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="text-muted small fw-medium">Active Offers</div>
+                    <div class="fs-3 fw-bold mt-1 text-success">{{ active_count }}</div>
+                </div>
+                <div class="stat-icon" style="background: #ecfdf5; color: #059669;"><i class="bi bi-check-circle"></i></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="text-muted small fw-medium">Total Redemptions Tracked</div>
+                    <div class="fs-3 fw-bold mt-1" style="color: #D41920;">{{ total_uses }}</div>
+                </div>
+                <div class="stat-icon" style="background: #fef2f2; color: #D41920;"><i class="bi bi-percent"></i></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% for grp in offer_groups %}
+<div class="panel-card mb-4">
+    <div class="panel-card-header flex-wrap gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <i class="bi {{ grp.icon }} text-danger"></i>
+            <h6 class="mb-0 fw-bold">{{ grp.label }} ({{ grp.items|length }})</h6>
+        </div>
+        <button type="button" class="btn btn-sm btn-danger px-3 fw-semibold"
+                onclick="openAddOfferModal('{{ grp.type }}', '{{ grp.singular }}')">
+            <i class="bi bi-plus-lg me-1"></i>Add {{ grp.singular }}
+        </button>
+    </div>
+
+    <div class="table-responsive d-none d-md-block">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead>
+                <tr>
+                    <th>Offer Title</th>
+                    {% if grp.type == 'coupon' %}<th>Coupon Code</th>{% endif %}
+                    <th>Applies To</th>
+                    <th>Discount</th>
+                    <th>Min Order</th>
+                    <th>Validity</th>
+                    <th>Uses</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for offer in grp.items %}
+                <tr>
+                    <td>
+                        <div class="fw-semibold">{{ offer.title }}</div>
+                        {% if offer.description %}<small class="text-muted">{{ offer.description|truncatechars:60 }}</small>{% endif %}
+                    </td>
+                    {% if grp.type == 'coupon' %}
+                    <td>{% if offer.code %}<span class="badge bg-dark">{{ offer.code }}</span>{% else %}<span class="text-muted">-</span>{% endif %}</td>
+                    {% endif %}
+                    <td>
+                        {% if offer.applicable_categories.exists %}
+                            {% for c in offer.applicable_categories.all %}
+                            <span class="badge bg-light text-dark border">{{ c.name }}</span>
+                            {% endfor %}
+                        {% elif offer.applicable_products.exists %}
+                            {% for p in offer.applicable_products.all %}
+                            <span class="badge bg-light text-danger border">{{ p.name }}</span>
+                            {% endfor %}
+                        {% else %}
+                            <span class="text-muted">All Products</span>
+                        {% endif %}
+                    </td>
+                    <td class="fw-bold">
+                        {% if offer.discount_type == 'percent' %}{{ offer.discount_value }}%{% else %}&#8377;{{ offer.discount_value }}{% endif %}
+                    </td>
+                    <td>&#8377;{{ offer.min_order_amount }}</td>
+                    <td class="text-muted">
+                        {% if offer.valid_from or offer.valid_until %}
+                        {{ offer.valid_from|date:"d M"|default:"Start" }} &ndash; {{ offer.valid_until|date:"d M Y"|default:"No expiry" }}
+                        {% else %}Always{% endif %}
+                    </td>
+                    <td>{{ offer.usage_count }}</td>
+                    <td>
+                        {% if offer.is_active %}
+                        <span class="status-pill status-delivered"><span class="status-dot"></span>Active</span>
+                        {% else %}
+                        <span class="status-pill status-pending"><span class="status-dot"></span>Paused</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <button type="button"
+                                class="btn btn-sm btn-light border rounded-3 me-1"
+                                onclick="openEditOfferModal(this)"
+                                data-id="{{ offer.id }}"
+                                data-title="{{ offer.title }}"
+                                data-offer-type="{{ offer.offer_type }}"
+                                data-offer-label="{{ grp.singular }}"
+                                data-code="{{ offer.code }}"
+                                data-discount-type="{{ offer.discount_type }}"
+                                data-discount-value="{{ offer.discount_value }}"
+                                data-min-order="{{ offer.min_order_amount }}"
+                                data-valid-from="{{ offer.valid_from|date:'Y-m-d'|default:'' }}"
+                                data-valid-until="{{ offer.valid_until|date:'Y-m-d'|default:'' }}"
+                                data-description="{{ offer.description }}"
+                                data-is-active="{{ offer.is_active|yesno:'true,false' }}"
+                                data-cat-ids="{% for c in offer.applicable_categories.all %}{{ c.id }}{% if not forloop.last %},{% endif %}{% endfor %}"
+                                data-prod-ids="{% for p in offer.applicable_products.all %}{{ p.id }}{% if not forloop.last %},{% endif %}{% endfor %}">
+                            <i class="bi bi-pencil"></i> Edit
+                        </button>
+                        <form method="POST" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="toggle">
+                            <input type="hidden" name="offer_id" value="{{ offer.id }}">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary rounded-3">
+                                {% if offer.is_active %}Pause{% else %}Activate{% endif %}
+                            </button>
+                        </form>
+                        <form method="POST" class="d-inline" onsubmit="return confirm('Delete offer?');">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="delete">
+                            <input type="hidden" name="offer_id" value="{{ offer.id }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-3"><i class="bi bi-trash"></i></button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="{% if grp.type == 'coupon' %}9{% else %}8{% endif %}" class="text-center text-muted py-4">
+                        No {{ grp.label|lower }} yet. Click <strong>+ Add {{ grp.singular }}</strong> to create one.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Mobile Cards -->
+    <div class="mobile-card-list d-md-none">
+        {% for offer in grp.items %}
+        <div class="mobile-data-card">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div>
+                    <div class="fw-bold small">{{ offer.title }}</div>
+                    {% if offer.code %}<span class="badge bg-dark mt-1">{{ offer.code }}</span>{% endif %}
+                </div>
+                {% if offer.is_active %}
+                <span class="status-pill status-delivered" style="font-size:0.68rem;padding:2px 8px;"><span class="status-dot"></span>Active</span>
+                {% else %}
+                <span class="status-pill status-pending" style="font-size:0.68rem;padding:2px 8px;"><span class="status-dot"></span>Paused</span>
+                {% endif %}
+            </div>
+            <div class="d-flex justify-content-between align-items-center small py-2 border-top border-bottom mb-2" style="border-color:#f3f4f6 !important;">
+                <span>Discount: <strong>{% if offer.discount_type == 'percent' %}{{ offer.discount_value }}%{% else %}&#8377;{{ offer.discount_value }}{% endif %}</strong></span>
+                <span class="text-muted">Min: &#8377;{{ offer.min_order_amount }}</span>
+                <span class="text-muted">Uses: <strong>{{ offer.usage_count }}</strong></span>
+            </div>
+            <div class="d-flex gap-2 justify-content-end">
+                <button type="button"
+                        class="btn btn-sm btn-light border rounded-3"
+                        onclick="openEditOfferModal(this)"
+                        data-id="{{ offer.id }}"
+                        data-title="{{ offer.title }}"
+                        data-offer-type="{{ offer.offer_type }}"
+                        data-offer-label="{{ grp.singular }}"
+                        data-code="{{ offer.code }}"
+                        data-discount-type="{{ offer.discount_type }}"
+                        data-discount-value="{{ offer.discount_value }}"
+                        data-min-order="{{ offer.min_order_amount }}"
+                        data-valid-from="{{ offer.valid_from|date:'Y-m-d'|default:'' }}"
+                        data-valid-until="{{ offer.valid_until|date:'Y-m-d'|default:'' }}"
+                        data-description="{{ offer.description }}"
+                        data-is-active="{{ offer.is_active|yesno:'true,false' }}"
+                        data-cat-ids="{% for c in offer.applicable_categories.all %}{{ c.id }}{% if not forloop.last %},{% endif %}{% endfor %}"
+                        data-prod-ids="{% for p in offer.applicable_products.all %}{{ p.id }}{% if not forloop.last %},{% endif %}{% endfor %}">
+                    <i class="bi bi-pencil"></i> Edit
+                </button>
+                <form method="POST" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="toggle">
+                    <input type="hidden" name="offer_id" value="{{ offer.id }}">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary rounded-3">
+                        {% if offer.is_active %}Pause{% else %}Activate{% endif %}
+                    </button>
+                </form>
+                <form method="POST" class="d-inline" onsubmit="return confirm('Delete offer?');">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="delete">
+                    <input type="hidden" name="offer_id" value="{{ offer.id }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-3"><i class="bi bi-trash"></i></button>
+                </form>
+            </div>
+        </div>
+        {% empty %}
+        <div class="text-center text-muted py-3 small">No {{ grp.label|lower }} yet.</div>
+        {% endfor %}
+    </div>
+</div>
+{% endfor %}
+
+<!-- Separate JS Modal: Add / Edit Offer (Customized per Offer Type) -->
+<div class="modal fade" id="offerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 rounded-4 shadow-lg">
+            <div class="modal-header border-bottom px-4 py-3">
+                <h6 class="modal-title fw-bold" id="offerModalTitle">Create Offer</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" class="d-flex flex-column overflow-hidden" style="min-height: 0;">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="save">
+                <input type="hidden" name="offer_id" id="offerId" value="">
+                <input type="hidden" name="offer_type" id="offerType" value="coupon">
+                <div class="modal-body p-4" style="overflow-y: auto; max-height: calc(100vh - 190px);">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Offer Title *</label>
+                        <input type="text" name="title" id="offerTitle" class="form-control form-control-sm" placeholder="e.g., Welcome 10% Off" required>
+                    </div>
+                    <div class="mb-3" id="couponCodeField">
+                        <label class="form-label small fw-semibold">Coupon Code *</label>
+                        <input type="text" name="code" id="offerCode" class="form-control form-control-sm text-uppercase" placeholder="e.g., JANATHA10">
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">Discount Type</label>
+                            <select name="discount_type" id="offerDiscountType" class="form-select form-select-sm">
+                                {% for val, label in discount_types %}
+                                <option value="{{ val }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">Value *</label>
+                            <input type="number" step="0.01" name="discount_value" id="offerDiscountValue" class="form-control form-control-sm" value="10" required>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">Min Order (&#8377;)</label>
+                            <input type="number" step="0.01" name="min_order_amount" id="offerMinOrder" class="form-control form-control-sm" value="0">
+                        </div>
+                    </div>
+
+                    <!-- Target Scope: All / Specific Categories / Specific Products -->
+                    <div class="p-3 rounded-3 border bg-light mb-3">
+                        <label class="form-label small fw-bold text-danger mb-2"><i class="bi bi-funnel me-1"></i>Apply Offer To</label>
+                        <div class="d-flex flex-wrap gap-3 mb-2">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="target_scope" id="scopeAll" value="all" checked onchange="toggleTargetScope('all')">
+                                <label class="form-check-label small fw-medium" for="scopeAll">All Products</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="target_scope" id="scopeCategories" value="categories" onchange="toggleTargetScope('categories')">
+                                <label class="form-check-label small fw-medium" for="scopeCategories">Specific Categories</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="target_scope" id="scopeProducts" value="products" onchange="toggleTargetScope('products')">
+                                <label class="form-check-label small fw-medium" for="scopeProducts">Specific Products</label>
+                            </div>
+                        </div>
+
+                        <!-- Categories Picker -->
+                        <div id="categoriesPicker" class="d-none mt-2 p-2 bg-white rounded-3 border" style="max-height: 150px; overflow-y: auto;">
+                            {% for cat in all_categories %}
+                            <div class="form-check">
+                                <input class="form-check-input offer-cat-cb" type="checkbox" name="applicable_categories" value="{{ cat.id }}" id="offerCat{{ cat.id }}">
+                                <label class="form-check-label small" for="offerCat{{ cat.id }}">{{ cat.name }}</label>
+                            </div>
+                            {% endfor %}
+                        </div>
+
+                        <!-- Products Picker -->
+                        <div id="productsPicker" class="d-none mt-2 p-2 bg-white rounded-3 border">
+                            <input type="text" id="offerProdSearch" class="form-control form-control-sm mb-2" placeholder="Search products..." oninput="filterOfferProducts()">
+                            <div style="max-height: 160px; overflow-y: auto;">
+                                {% for prod in all_products %}
+                                <div class="form-check offer-prod-item" data-name="{{ prod.name|lower }}">
+                                    <input class="form-check-input offer-prod-cb" type="checkbox" name="applicable_products" value="{{ prod.id }}" id="offerProd{{ prod.id }}">
+                                    <label class="form-check-label small" for="offerProd{{ prod.id }}">
+                                        {{ prod.name }} <span class="text-muted">({{ prod.category.name }} &middot; &#8377;{{ prod.effective_price }})</span>
+                                    </label>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-3" id="validityDatesField">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Valid From</label>
+                            <input type="date" name="valid_from" id="offerValidFrom" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Valid Until</label>
+                            <input type="date" name="valid_until" id="offerValidUntil" class="form-control form-control-sm">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold" id="offerDescLabel">Description</label>
+                        <textarea name="description" id="offerDescription" rows="2" class="form-control form-control-sm"></textarea>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="is_active" id="offerIsActive" checked>
+                        <label class="form-check-label small fw-medium" for="offerIsActive">Active immediately</label>
+                    </div>
+                </div>
+                <div class="modal-footer border-top px-4 py-3">
+                    <button type="button" class="btn btn-light btn-sm rounded-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger btn-sm px-4 fw-semibold" id="offerModalSubmit">Create Offer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let offerModal;
+document.addEventListener('DOMContentLoaded', () => {
+    offerModal = new bootstrap.Modal(document.getElementById('offerModal'));
+});
+
+function configureOfferFields(type) {
+    const codeWrap = document.getElementById('couponCodeField');
+    const codeInput = document.getElementById('offerCode');
+    const descLabel = document.getElementById('offerDescLabel');
+
+    if (type === 'coupon') {
+        codeWrap.classList.remove('d-none');
+        codeInput.required = true;
+    } else {
+        codeWrap.classList.add('d-none');
+        codeInput.required = false;
+    }
+
+    if (type === 'combo') {
+        descLabel.textContent = 'Combo Items / Bundle Details';
+    } else if (type === 'first_order') {
+        descLabel.textContent = 'First Order Offer Terms';
+    } else if (type === 'seasonal') {
+        descLabel.textContent = 'Seasonal Campaign Details';
+    } else {
+        descLabel.textContent = 'Description';
+    }
+}
+
+function toggleTargetScope(scope) {
+    document.getElementById('categoriesPicker').classList.toggle('d-none', scope !== 'categories');
+    document.getElementById('productsPicker').classList.toggle('d-none', scope !== 'products');
+}
+
+function filterOfferProducts() {
+    const q = (document.getElementById('offerProdSearch').value || '').toLowerCase().trim();
+    document.querySelectorAll('.offer-prod-item').forEach(el => {
+        el.classList.toggle('d-none', q && !el.dataset.name.includes(q));
+    });
+}
+
+function setOfferSelections(catIdsStr, prodIdsStr) {
+    const catIds = new Set((catIdsStr || '').split(',').filter(Boolean));
+    const prodIds = new Set((prodIdsStr || '').split(',').filter(Boolean));
+    document.querySelectorAll('.offer-cat-cb').forEach(cb => cb.checked = catIds.has(cb.value));
+    document.querySelectorAll('.offer-prod-cb').forEach(cb => cb.checked = prodIds.has(cb.value));
+    document.getElementById('offerProdSearch').value = '';
+    filterOfferProducts();
+
+    if (catIds.size > 0) {
+        document.getElementById('scopeCategories').checked = true;
+        toggleTargetScope('categories');
+    } else if (prodIds.size > 0) {
+        document.getElementById('scopeProducts').checked = true;
+        toggleTargetScope('products');
+    } else {
+        document.getElementById('scopeAll').checked = true;
+        toggleTargetScope('all');
+    }
+}
+
+function openAddOfferModal(type, label) {
+    document.getElementById('offerModalTitle').textContent = 'Add ' + label;
+    document.getElementById('offerModalSubmit').textContent = 'Create ' + label;
+    document.getElementById('offerId').value = '';
+    document.getElementById('offerType').value = type;
+    document.getElementById('offerTitle').value = '';
+    document.getElementById('offerCode').value = '';
+    document.getElementById('offerDiscountType').value = 'percent';
+    document.getElementById('offerDiscountValue').value = '10';
+    document.getElementById('offerMinOrder').value = '0';
+    document.getElementById('offerValidFrom').value = '';
+    document.getElementById('offerValidUntil').value = '';
+    document.getElementById('offerDescription').value = '';
+    document.getElementById('offerIsActive').checked = true;
+    setOfferSelections('', '');
+    configureOfferFields(type);
+    offerModal.show();
+}
+
+function openEditOfferModal(btn) {
+    const d = btn.dataset;
+    document.getElementById('offerModalTitle').textContent = 'Edit ' + d.offerLabel + ': ' + d.title;
+    document.getElementById('offerModalSubmit').textContent = 'Save Changes';
+    document.getElementById('offerId').value = d.id;
+    document.getElementById('offerType').value = d.offerType;
+    document.getElementById('offerTitle').value = d.title;
+    document.getElementById('offerCode').value = d.code;
+    document.getElementById('offerDiscountType').value = d.discountType;
+    document.getElementById('offerDiscountValue').value = d.discountValue;
+    document.getElementById('offerMinOrder').value = d.minOrder;
+    document.getElementById('offerValidFrom').value = d.validFrom;
+    document.getElementById('offerValidUntil').value = d.validUntil;
+    document.getElementById('offerDescription').value = d.description;
+    document.getElementById('offerIsActive').checked = (d.isActive === 'true');
+    setOfferSelections(d.catIds, d.prodIds);
+    configureOfferFields(d.offerType);
+    offerModal.show();
+}
+</script>
+{% endblock %}

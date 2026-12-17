@@ -1,0 +1,231 @@
+{% extends 'admin_panel/base_admin.html' %}
+{% block title %}Products Billing{% endblock %}
+{% block page_heading %}Products Billing &amp; Costing{% endblock %}
+
+{% block content %}
+<!-- 2 Subpage Navigation Tabs -->
+<div class="panel-card p-2 mb-4">
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'admin_billing' %}?tab=pricing"
+           class="btn btn-sm px-3 py-2 fw-semibold rounded-3 {% if active_tab == 'pricing' %}btn-danger{% else %}btn-light text-muted{% endif %}">
+            <i class="bi bi-tags me-1"></i>Cost, Selling &amp; Offer Price
+        </a>
+        <a href="{% url 'admin_billing' %}?tab=tax"
+           class="btn btn-sm px-3 py-2 fw-semibold rounded-3 {% if active_tab == 'tax' %}btn-danger{% else %}btn-light text-muted{% endif %}">
+            <i class="bi bi-percent me-1"></i>Tax &amp; GST
+        </a>
+    </div>
+</div>
+
+{% if active_tab == 'pricing' %}
+<!-- SUBPAGE 1: Cost Price, Selling Price & Offer Price -->
+<div class="panel-card">
+    <div class="panel-card-header">
+        <div>
+            <h6 class="mb-0 fw-bold">Cost Price, Selling Price &amp; Offer Price</h6>
+            <small class="text-muted">Manage product cost, MRP/selling price, and offer price per unit.</small>
+        </div>
+    </div>
+
+    <div class="table-responsive d-none d-md-block">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th style="width: 140px;">Cost Price (&#8377;)</th>
+                    <th style="width: 140px;">Selling Price (&#8377;)</th>
+                    <th style="width: 140px;">Offer Price (&#8377;)</th>
+                    <th>Discount</th>
+                    <th>Net Profit / Unit</th>
+                    <th class="text-end">Save</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in products %}
+                <tr>
+                    <form method="POST">
+                        {% csrf_token %}
+                        <input type="hidden" name="tab" value="pricing">
+                        <input type="hidden" name="product_id" value="{{ p.id }}">
+                        <td>
+                            <div class="fw-semibold">{{ p.name }}</div>
+                            <small class="text-muted">{{ p.category.name }} &middot; {{ p.get_size_display }}</small>
+                        </td>
+                        <td><input type="number" step="0.01" name="cost_price" value="{{ p.cost_price }}" class="form-control form-control-sm"></td>
+                        <td><input type="number" step="0.01" name="price" value="{{ p.price }}" class="form-control form-control-sm"></td>
+                        <td><input type="number" step="0.01" name="discount_price" value="{{ p.discount_price|default:'' }}" class="form-control form-control-sm" placeholder="-"></td>
+                        <td>
+                            {% if p.discount_percentage > 0 %}
+                            <span class="status-pill status-shipped">{{ p.discount_percentage }}% OFF</span>
+                            {% else %}
+                            <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="status-pill {% if p.profit_per_unit >= 0 %}status-delivered{% else %}status-cancelled{% endif %}">
+                                &#8377;{{ p.profit_per_unit|floatformat:2 }}
+                            </span>
+                        </td>
+                        <td class="text-end">
+                            <button type="submit" class="btn btn-sm btn-danger px-3">Save</button>
+                        </td>
+                    </form>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-4">No products available.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Mobile Cards -->
+    <div class="mobile-card-list d-md-none">
+        {% for p in products %}
+        <div class="mobile-data-card">
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="tab" value="pricing">
+                <input type="hidden" name="product_id" value="{{ p.id }}">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <div class="fw-bold small">{{ p.name }}</div>
+                        <small class="text-muted" style="font-size:0.74rem;">{{ p.category.name }} &middot; {{ p.get_size_display }}</small>
+                    </div>
+                    <span class="status-pill {% if p.profit_per_unit >= 0 %}status-delivered{% else %}status-cancelled{% endif %}" style="font-size:0.7rem;">
+                        Profit: &#8377;{{ p.profit_per_unit|floatformat:2 }}
+                    </span>
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-4">
+                        <label class="form-label text-muted mb-0" style="font-size:0.68rem;">Cost (&#8377;)</label>
+                        <input type="number" step="0.01" name="cost_price" value="{{ p.cost_price }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label text-muted mb-0" style="font-size:0.68rem;">Selling (&#8377;)</label>
+                        <input type="number" step="0.01" name="price" value="{{ p.price }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label text-muted mb-0" style="font-size:0.68rem;">Offer (&#8377;)</label>
+                        <input type="number" step="0.01" name="discount_price" value="{{ p.discount_price|default:'' }}" class="form-control form-control-sm" placeholder="-">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-sm btn-danger w-100 fw-semibold">Save Pricing</button>
+            </form>
+        </div>
+        {% empty %}
+        <div class="text-center text-muted py-4 small">No products available.</div>
+        {% endfor %}
+    </div>
+</div>
+
+{% elif active_tab == 'tax' %}
+<!-- SUBPAGE 2: Tax & GST (Inclusive of Tax + Common Tax) -->
+<div class="panel-card mb-4">
+    <div class="panel-card-header flex-wrap gap-2">
+        <div>
+            <h6 class="mb-0 fw-bold"><i class="bi bi-percent me-2 text-danger"></i>Common Tax Rate (Inclusive of Tax)</h6>
+            <small class="text-muted">Set one GST / tax % to apply across all products. All product prices are inclusive of this tax.</small>
+        </div>
+        <span class="status-pill status-delivered"><span class="status-dot"></span>Inclusive of Tax</span>
+    </div>
+    <div class="p-3">
+        <form method="POST" class="row g-2 align-items-end">
+            {% csrf_token %}
+            <input type="hidden" name="tab" value="tax">
+            <input type="hidden" name="action" value="apply_common_tax">
+            <div class="col-sm-4 col-md-3">
+                <label class="form-label small fw-semibold mb-1">Common Tax / GST (%)</label>
+                <input type="number" step="0.01" min="0" name="common_tax_percent" id="commonTaxInput" value="{{ site_settings.common_tax_percent }}" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-sm-8 col-md-9 d-flex flex-wrap gap-2 align-items-center">
+                <div class="btn-group btn-group-sm" role="group" aria-label="Tax presets">
+                    <button type="button" class="btn btn-light border" onclick="document.getElementById('commonTaxInput').value='0'">0%</button>
+                    <button type="button" class="btn btn-light border" onclick="document.getElementById('commonTaxInput').value='5'">5%</button>
+                    <button type="button" class="btn btn-light border" onclick="document.getElementById('commonTaxInput').value='12'">12%</button>
+                    <button type="button" class="btn btn-light border" onclick="document.getElementById('commonTaxInput').value='18'">18%</button>
+                </div>
+                <button type="submit" class="btn btn-sm btn-danger px-3 fw-semibold">Apply to All Products</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="panel-card">
+    <div class="panel-card-header">
+        <div>
+            <h6 class="mb-0 fw-bold">Product Tax &amp; GST Breakdown (Inclusive)</h6>
+            <small class="text-muted">Base Price + Included Tax = Effective Selling Price.</small>
+        </div>
+    </div>
+
+    <div class="table-responsive d-none d-md-block">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>Price (Incl. Tax)</th>
+                    <th>Base Price (Excl. Tax)</th>
+                    <th style="width: 140px;">Tax / GST (%)</th>
+                    <th>Included Tax (&#8377;)</th>
+                    <th class="text-end">Save</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in products %}
+                <tr>
+                    <form method="POST">
+                        {% csrf_token %}
+                        <input type="hidden" name="tab" value="tax">
+                        <input type="hidden" name="product_id" value="{{ p.id }}">
+                        <td>
+                            <div class="fw-semibold">{{ p.name }}</div>
+                            <small class="text-muted">{{ p.category.name }}</small>
+                        </td>
+                        <td class="fw-semibold">&#8377;{{ p.effective_price }}</td>
+                        <td class="text-muted">&#8377;{{ p.base_price }}</td>
+                        <td><input type="number" step="0.01" name="tax_percent" value="{{ p.tax_percent }}" class="form-control form-control-sm"></td>
+                        <td><span class="status-pill status-processing">&#8377;{{ p.tax_amount }}</span></td>
+                        <td class="text-end">
+                            <button type="submit" class="btn btn-sm btn-danger px-3">Save</button>
+                        </td>
+                    </form>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No products available.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Mobile Cards -->
+    <div class="mobile-card-list d-md-none">
+        {% for p in products %}
+        <div class="mobile-data-card">
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="tab" value="tax">
+                <input type="hidden" name="product_id" value="{{ p.id }}">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <div class="fw-bold small">{{ p.name }}</div>
+                        <small class="text-muted">Incl: &#8377;{{ p.effective_price }} &middot; Base: &#8377;{{ p.base_price }}</small>
+                    </div>
+                    <span class="status-pill status-processing" style="font-size:0.7rem;">Tax: &#8377;{{ p.tax_amount }}</span>
+                </div>
+                <div class="d-flex gap-2 align-items-end">
+                    <div class="flex-grow-1">
+                        <label class="form-label text-muted mb-0" style="font-size:0.68rem;">Tax / GST (%)</label>
+                        <input type="number" step="0.01" name="tax_percent" value="{{ p.tax_percent }}" class="form-control form-control-sm">
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-danger px-3">Save</button>
+                </div>
+            </form>
+        </div>
+        {% empty %}
+        <div class="text-center text-muted py-4 small">No products available.</div>
+        {% endfor %}
+    </div>
+</div>
+
+{% endif %}
+{% endblock %}

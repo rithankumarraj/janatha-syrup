@@ -1,42 +1,131 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}My Profile{% endblock %}
+{% block title %}My Orders{% endblock %}
 
 {% block content %}
 
 <section class="page-header page-header-sm">
     <div class="container">
-        <h1 class="page-title">My <span class="text-gradient">Profile</span></h1>
+        <h1 class="page-title">My <span class="text-gradient">Orders</span></h1>
     </div>
 </section>
 
 <section class="section-padding">
     <div class="container">
         <div class="row g-4">
-            <!-- Profile Info -->
+            <!-- Profile & Saved Addresses (Up to 3) -->
             <div class="col-lg-4">
-                <div class="profile-card" data-animate="fade-right">
+                <div class="profile-card mb-4" data-animate="fade-right">
                     <div class="profile-avatar">
                         {{ user.first_name|first|default:user.username|first|upper }}
                     </div>
                     <h4 class="mt-3">{{ user.first_name }} {{ user.last_name }}</h4>
-                    <p class="text-muted">{{ user.email }}</p>
-                    <p class="text-muted small">Member since {{ user.date_joined|date:"M Y" }}</p>
+                    <p class="text-muted mb-1">{{ user.email }}</p>
+                    {% if customer_profile %}
+                        {% if customer_profile.phone %}<p class="text-muted small mb-1"><i class="bi bi-telephone me-1"></i>{{ customer_profile.phone }}</p>{% endif %}
+                        {% if customer_profile.is_verified %}
+                        <span class="badge bg-success bg-opacity-10 text-success mb-2"><i class="bi bi-patch-check-fill me-1"></i>Verified</span>
+                        {% endif %}
+                    {% endif %}
+                    <p class="text-muted small mt-2">Member since {{ user.date_joined|date:"M Y" }}</p>
                     <hr>
                     <div class="profile-stats d-flex justify-content-around">
                         <div class="text-center">
-                            <strong>{{ orders.count }}</strong>
+                            <strong>{{ total_orders_count }}</strong>
                             <small class="d-block text-muted">Orders</small>
                         </div>
+                        <div class="text-center">
+                            <strong>{{ addresses|length }}/3</strong>
+                            <small class="d-block text-muted">Addresses</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Saved Addresses Manager -->
+                <div class="card border-0 shadow-sm rounded-4 p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h6 class="fw-bold mb-0"><i class="bi bi-geo-alt-fill text-danger me-1"></i>Saved Addresses ({{ addresses|length }}/3)</h6>
+                        {% if addresses|length < 3 %}
+                        <button type="button" class="btn btn-sm btn-primary-janatha py-1 px-2" onclick="openAddAddressModal()">
+                            <i class="bi bi-plus-lg"></i> Add
+                        </button>
+                        {% endif %}
+                    </div>
+
+                    <div class="d-flex flex-column gap-2">
+                        {% for addr in addresses %}
+                        <div class="p-3 rounded-3 border {% if addr.is_default %}border-danger bg-danger bg-opacity-10{% else %}bg-light{% endif %} small">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <strong>{{ addr.label }}</strong>
+                                {% if addr.is_default %}
+                                <span class="badge bg-danger">Default</span>
+                                {% endif %}
+                            </div>
+                            <div class="fw-semibold">{{ addr.full_name }} &middot; {{ addr.phone }}</div>
+                            <div class="text-muted">{{ addr.address }}, {{ addr.city }}, {{ addr.state }} - {{ addr.pincode }}</div>
+                            <div class="d-flex flex-wrap gap-1 mt-2">
+                                {% if not addr.is_default %}
+                                <form method="POST" class="d-inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="set_default">
+                                    <input type="hidden" name="address_id" value="{{ addr.id }}">
+                                    <button type="submit" class="btn btn-sm btn-light border py-0 px-2" style="font-size:0.75rem;">Set Default</button>
+                                </form>
+                                {% endif %}
+                                <button type="button"
+                                        class="btn btn-sm btn-light border py-0 px-2"
+                                        style="font-size:0.75rem;"
+                                        onclick="openEditAddressModal(this)"
+                                        data-id="{{ addr.id }}"
+                                        data-label="{{ addr.label }}"
+                                        data-name="{{ addr.full_name }}"
+                                        data-phone="{{ addr.phone }}"
+                                        data-address="{{ addr.address }}"
+                                        data-city="{{ addr.city }}"
+                                        data-state="{{ addr.state }}"
+                                        data-pincode="{{ addr.pincode }}"
+                                        data-default="{{ addr.is_default|yesno:'true,false' }}">
+                                    <i class="bi bi-pencil"></i> Edit
+                                </button>
+                                <form method="POST" class="d-inline" onsubmit="return confirm('Delete this address?');">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="delete_address">
+                                    <input type="hidden" name="address_id" value="{{ addr.id }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size:0.75rem;"><i class="bi bi-trash"></i></button>
+                                </form>
+                            </div>
+                        </div>
+                        {% empty %}
+                        <div class="text-center text-muted small py-3">
+                            No saved addresses yet. Click <strong>+ Add</strong> to save up to 3 delivery addresses.
+                        </div>
+                        {% endfor %}
                     </div>
                 </div>
             </div>
 
-            <!-- Orders -->
+            <!-- Orders & Filter -->
             <div class="col-lg-8">
                 <div class="orders-section" data-animate="fade-left">
-                    <h4 class="mb-4">My Orders</h4>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <h4 class="mb-0">My Orders ({{ orders|length }})</h4>
+                        <form method="GET" class="d-flex flex-wrap gap-2 align-items-center">
+                            <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" style="width: 170px;" placeholder="Order # or product...">
+                            <select name="status" class="form-select form-select-sm" style="width: 140px;">
+                                <option value="">All Statuses</option>
+                                {% for val, label in status_choices %}
+                                <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                            <button type="submit" class="btn btn-sm btn-primary-janatha px-3">
+                                <i class="bi bi-funnel me-1"></i>Filter
+                            </button>
+                            {% if q or status_filter %}
+                            <a href="{% url 'profile' %}" class="btn btn-sm btn-light border">Reset</a>
+                            {% endif %}
+                        </form>
+                    </div>
 
                     {% for order in orders %}
                     <div class="order-card mb-3">
@@ -61,19 +150,22 @@
                             </div>
                             {% endfor %}
                         </div>
-                        <div class="order-card-footer d-flex justify-content-between">
+                        <div class="order-card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
                             <span class="text-muted">{{ order.get_payment_method_display }}</span>
-                            <strong>Total: ₹{{ order.total }}</strong>
+                            <div class="d-flex align-items-center gap-3">
+                                <strong>Total: ₹{{ order.total }}</strong>
+                                <a href="{% url 'order_bill' order.order_number %}" class="btn btn-sm btn-outline-danger rounded-3">
+                                    <i class="bi bi-receipt me-1"></i>View Bill
+                                </a>
+                            </div>
                         </div>
                     </div>
                     {% empty %}
                     <div class="empty-state text-center py-5">
                         <i class="bi bi-bag-x display-3 text-muted"></i>
-                        <h5 class="mt-3">No orders yet</h5>
-                        <p class="text-muted">Start shopping to see your orders here!</p>
-                        <a href="{% url 'shop' %}" class="btn btn-primary-janatha">
-                            <i class="bi bi-bag-fill me-2"></i>Shop Now
-                        </a>
+                        <h5 class="mt-3">No orders found</h5>
+                        <p class="text-muted">Try clearing your filter or explore our products.</p>
+                        <a href="{% url 'shop' %}" class="btn btn-primary-janatha">Browse Products</a>
                     </div>
                     {% endfor %}
                 </div>
@@ -82,4 +174,100 @@
     </div>
 </section>
 
+<!-- Separate JS Modal: Add / Edit Address (Max 3) -->
+<div class="modal fade" id="addressModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow-lg">
+            <div class="modal-header border-bottom px-4 py-3">
+                <h6 class="modal-title fw-bold" id="addrModalTitle">Add Delivery Address</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="save_address">
+                <input type="hidden" name="address_id" id="addrId" value="">
+                <div class="modal-body p-4">
+                    <div class="row g-2 mb-2">
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">Label *</label>
+                            <input type="text" name="label" id="addrLabel" class="form-control form-control-sm" placeholder="Home / Work" value="Home" required>
+                        </div>
+                        <div class="col-8">
+                            <label class="form-label small fw-semibold">Full Name *</label>
+                            <input type="text" name="full_name" id="addrName" class="form-control form-control-sm" required>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Phone *</label>
+                        <input type="text" name="phone" id="addrPhone" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Street Address *</label>
+                        <textarea name="address" id="addrStreet" rows="2" class="form-control form-control-sm" required></textarea>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">City *</label>
+                            <input type="text" name="city" id="addrCity" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">State *</label>
+                            <input type="text" name="state" id="addrState" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">PIN Code *</label>
+                            <input type="text" name="pincode" id="addrPincode" maxlength="10" class="form-control form-control-sm" required>
+                        </div>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="is_default" id="addrDefault">
+                        <label class="form-check-label small" for="addrDefault">Set as default delivery address</label>
+                    </div>
+                </div>
+                <div class="modal-footer border-top px-4 py-3">
+                    <button type="button" class="btn btn-light btn-sm rounded-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary-janatha btn-sm px-4 fw-semibold">Save Address</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let addressModal;
+document.addEventListener('DOMContentLoaded', () => {
+    addressModal = new bootstrap.Modal(document.getElementById('addressModal'));
+});
+
+function openAddAddressModal() {
+    document.getElementById('addrModalTitle').textContent = 'Add Delivery Address';
+    document.getElementById('addrId').value = '';
+    document.getElementById('addrLabel').value = 'Home';
+    document.getElementById('addrName').value = '{{ user.first_name }} {{ user.last_name }}'.trim();
+    document.getElementById('addrPhone').value = '{{ customer_profile.phone|default:"" }}';
+    document.getElementById('addrStreet').value = '';
+    document.getElementById('addrCity').value = '';
+    document.getElementById('addrState').value = '';
+    document.getElementById('addrPincode').value = '';
+    document.getElementById('addrDefault').checked = false;
+    addressModal.show();
+}
+
+function openEditAddressModal(btn) {
+    const d = btn.dataset;
+    document.getElementById('addrModalTitle').textContent = 'Edit Address: ' + d.label;
+    document.getElementById('addrId').value = d.id;
+    document.getElementById('addrLabel').value = d.label;
+    document.getElementById('addrName').value = d.name;
+    document.getElementById('addrPhone').value = d.phone;
+    document.getElementById('addrStreet').value = d.address;
+    document.getElementById('addrCity').value = d.city;
+    document.getElementById('addrState').value = d.state;
+    document.getElementById('addrPincode').value = d.pincode;
+    document.getElementById('addrDefault').checked = (d.default === 'true');
+    addressModal.show();
+}
+</script>
 {% endblock %}

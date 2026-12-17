@@ -1,0 +1,518 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Admin Panel{% endblock %} | Janatha Syrup</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --sidebar-width: 248px;
+            --brand-primary: #D41920;
+            --brand-primary-dark: #B01218;
+            --brand-gradient: linear-gradient(135deg, #E5252C 0%, #C8151B 100%);
+            --bg-canvas: #f7f8fa;
+            --surface: #ffffff;
+            --border-soft: #eceef2;
+            --text-main: #111827;
+            --text-muted: #6b7280;
+            --shadow-soft: 0 1px 3px rgba(16, 24, 40, 0.04), 0 4px 14px rgba(16, 24, 40, 0.02);
+        }
+        * { box-sizing: border-box; }
+        body {
+            background: var(--bg-canvas);
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            color: var(--text-main);
+            margin: 0;
+        }
+        .admin-wrapper {
+            display: flex;
+            min-height: 100vh;
+        }
+        /* Crisp Docked White Sidebar */
+        .admin-sidebar {
+            width: var(--sidebar-width);
+            background: var(--surface);
+            border-right: 1px solid var(--border-soft);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+            z-index: 1030;
+            padding: 18px 14px 14px;
+        }
+        .sidebar-brand {
+            display: flex;
+            align-items: center;
+            padding: 4px 8px 14px;
+            text-decoration: none;
+        }
+        .sidebar-search {
+            position: relative;
+            margin-bottom: 16px;
+        }
+        .sidebar-search input {
+            width: 100%;
+            background: #f5f6f8;
+            border: 1px solid transparent;
+            border-radius: 10px;
+            padding: 8px 12px 8px 34px;
+            font-size: 0.82rem;
+            color: var(--text-main);
+            transition: all 0.18s;
+        }
+        .sidebar-search input:focus {
+            background: #fff;
+            border-color: #d1d5db;
+            outline: none;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+        }
+        .sidebar-search i {
+            position: absolute;
+            left: 11px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #9ca3af;
+            font-size: 0.85rem;
+        }
+        .sidebar-nav {
+            flex-grow: 1;
+        }
+        .sidebar-link {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 9px 12px;
+            border-radius: 11px;
+            color: #4b5563;
+            text-decoration: none;
+            font-size: 0.86rem;
+            font-weight: 500;
+            margin-bottom: 3px;
+            transition: all 0.15s ease;
+        }
+        .sidebar-link-inner {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .sidebar-link i {
+            font-size: 1rem;
+            color: #6b7280;
+        }
+        .sidebar-link:hover {
+            background: #f5f6f8;
+            color: var(--text-main);
+        }
+        .sidebar-link.active {
+            background: var(--brand-gradient);
+            color: #ffffff;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(212, 25, 32, 0.25);
+        }
+        .sidebar-link.active i {
+            color: #ffffff;
+        }
+        .sidebar-badge {
+            font-size: 0.7rem;
+            font-weight: 600;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: #fef2f2;
+            color: var(--brand-primary);
+        }
+        .sidebar-link.active .sidebar-badge {
+            background: rgba(255,255,255,0.22);
+            color: #fff;
+        }
+        .sidebar-section-label {
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #9ca3af;
+            padding: 16px 12px 6px;
+        }
+        .sidebar-quick-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 6px 12px;
+            font-size: 0.82rem;
+            color: #4b5563;
+            text-decoration: none;
+            border-radius: 8px;
+        }
+        .sidebar-quick-item:hover {
+            background: #f5f6f8;
+            color: var(--text-main);
+        }
+        .sidebar-quick-count {
+            font-size: 0.76rem;
+            color: #9ca3af;
+            font-weight: 600;
+        }
+        /* Bottom User Card */
+        .sidebar-user-card {
+            margin-top: 12px;
+            padding: 10px;
+            border: 1px solid var(--border-soft);
+            border-radius: 14px;
+            background: #fafafa;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .user-avatar {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: var(--brand-gradient);
+            color: #fff;
+            font-weight: 700;
+            font-size: 0.78rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-transform: uppercase;
+            flex-shrink: 0;
+        }
+        /* Main Area */
+        .admin-main {
+            flex-grow: 1;
+            min-width: 0;
+            padding: 22px 28px 32px;
+        }
+        .admin-page-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 14px;
+            margin-bottom: 22px;
+        }
+        .page-heading-title {
+            font-size: 1.45rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            margin: 0;
+            color: var(--text-main);
+        }
+        .page-heading-date {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+        .header-pill-btn {
+            background: var(--surface);
+            border: 1px solid var(--border-soft);
+            border-radius: 11px;
+            padding: 7px 14px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: #374151;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+            transition: all 0.15s;
+        }
+        .header-pill-btn:hover {
+            background: #f9fafb;
+            color: var(--text-main);
+            border-color: #d1d5db;
+        }
+        .header-primary-btn {
+            background: var(--brand-gradient);
+            border: none;
+            border-radius: 11px;
+            padding: 8px 16px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: #fff;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 3px 10px rgba(212, 25, 32, 0.22);
+            transition: opacity 0.15s;
+        }
+        .header-primary-btn:hover {
+            color: #fff;
+            opacity: 0.94;
+        }
+        /* Unified Cards & Tables */
+        .panel-card, .stat-card {
+            background: var(--surface);
+            border: 1px solid var(--border-soft);
+            border-radius: 16px;
+            box-shadow: var(--shadow-soft);
+        }
+        .stat-card {
+            padding: 18px 20px;
+            height: 100%;
+        }
+        .panel-card {
+            overflow: hidden;
+        }
+        .panel-card-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid #f3f4f6;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--surface);
+        }
+        .stat-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+        }
+        .table thead th {
+            font-size: 0.69rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #9ca3af;
+            font-weight: 700;
+            border-bottom: 1px solid #f3f4f6;
+            background: #fafafa;
+            padding: 11px 16px;
+        }
+        .table tbody td {
+            padding: 12px 16px;
+            border-bottom: 1px solid #f5f6f8;
+            vertical-align: middle;
+        }
+        .table tbody tr:last-child td {
+            border-bottom: none;
+        }
+        /* Pastel Status Pills with Dot */
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 999px;
+        }
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .status-delivered { background: #ecfdf5; color: #059669; }
+        .status-delivered .status-dot { background: #10b981; }
+        .status-processing, .status-confirmed { background: #eef2ff; color: #4f46e5; }
+        .status-processing .status-dot, .status-confirmed .status-dot { background: #6366f1; }
+        .status-shipped { background: #fff7ed; color: #ea580c; }
+        .status-shipped .status-dot { background: #f97316; }
+        .status-pending { background: #fefce8; color: #ca8a04; }
+        .status-pending .status-dot { background: #eab308; }
+        .status-cancelled { background: #fef2f2; color: #dc2626; }
+        .status-cancelled .status-dot { background: #ef4444; }
+
+        /* Buttons */
+        .btn-danger {
+            background: var(--brand-gradient);
+            border: none;
+            border-radius: 10px;
+        }
+        .btn-danger:hover, .btn-danger:focus {
+            background: var(--brand-primary-dark);
+        }
+        .btn-outline-danger {
+            color: var(--brand-primary);
+            border-color: var(--border-soft);
+            border-radius: 10px;
+        }
+        .btn-outline-danger:hover {
+            background: var(--brand-primary);
+            border-color: var(--brand-primary);
+            color: #fff;
+        }
+        .form-control, .form-select {
+            border-color: var(--border-soft);
+            border-radius: 10px;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: #f87171;
+            box-shadow: 0 0 0 3px rgba(212, 25, 32, 0.1);
+        }
+        /* Mobile Table-as-Card */
+        .mobile-card-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding: 12px;
+        }
+        .mobile-data-card {
+            background: #ffffff;
+            border: 1px solid var(--border-soft);
+            border-radius: 14px;
+            padding: 14px;
+            box-shadow: 0 1px 4px rgba(16, 24, 40, 0.03);
+        }
+        @media (max-width: 991px) {
+            .admin-sidebar {
+                position: fixed;
+                left: -260px;
+                transition: left 0.25s ease;
+            }
+            .admin-sidebar.show {
+                left: 0;
+                box-shadow: 8px 0 30px rgba(0,0,0,0.12);
+            }
+            .admin-main {
+                padding: 16px;
+            }
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+<div class="admin-wrapper">
+    <!-- Sidebar -->
+    <aside class="admin-sidebar" id="adminSidebar">
+        <a href="{% url 'admin_dashboard' %}" class="sidebar-brand">
+            <img src="{% static 'images/logo.png' %}" alt="Janatha Syrup" style="height: 44px; width: auto; object-fit: contain;">
+        </a>
+
+        <form action="{% url 'admin_orders' %}" method="GET" class="sidebar-search">
+            <i class="bi bi-search"></i>
+            <input type="text" name="q" placeholder="Search here">
+        </form>
+
+        <nav class="sidebar-nav">
+            <a href="{% url 'admin_dashboard' %}" class="sidebar-link {% if active_page == 'dashboard' %}active{% endif %}">
+                <span class="sidebar-link-inner"><i class="bi bi-grid"></i> Dashboard</span>
+            </a>
+            <a href="{% url 'admin_orders' %}" class="sidebar-link {% if active_page == 'orders' %}active{% endif %}">
+                <span class="sidebar-link-inner"><i class="bi bi-bag"></i> Customer Orders</span>
+                {% if sb_pending_orders %}<span class="sidebar-badge">{{ sb_pending_orders }}</span>{% endif %}
+            </a>
+            <a href="{% url 'admin_products' %}" class="sidebar-link {% if active_page == 'products' %}active{% endif %}">
+                <span class="sidebar-link-inner"><i class="bi bi-box-seam"></i> Products</span>
+            </a>
+            <a href="{% url 'admin_billing' %}" class="sidebar-link {% if active_page == 'billing' %}active{% endif %}">
+                <span class="sidebar-link-inner"><i class="bi bi-receipt"></i> Products Billing</span>
+            </a>
+            <a href="{% url 'admin_packing' %}" class="sidebar-link {% if active_page == 'packing' %}active{% endif %}">
+                <span class="sidebar-link-inner"><i class="bi bi-box2"></i> Packing Packages</span>
+            </a>
+            <a href="{% url 'admin_shipping' %}" class="sidebar-link {% if active_page == 'shipping' %}active{% endif %}">
+                <span class="sidebar-link-inner"><i class="bi bi-truck"></i> Shipping &amp; India Post</span>
+            </a>
+            <a href="{% url 'admin_users_visitors' %}" class="sidebar-link {% if active_page == 'users' %}active{% endif %}">
+                <span class="sidebar-link-inner"><i class="bi bi-people"></i> Users &amp; Visitors</span>
+            </a>
+            <a href="{% url 'admin_reports' %}" class="sidebar-link {% if active_page == 'reports' %}active{% endif %}">
+                <span class="sidebar-link-inner"><i class="bi bi-bar-chart"></i> Reports</span>
+            </a>
+            <a href="{% url 'admin_offers' %}" class="sidebar-link {% if active_page == 'offers' %}active{% endif %}">
+                <span class="sidebar-link-inner"><i class="bi bi-tag"></i> Offers &amp; Coupons</span>
+            </a>
+            <a href="{% url 'admin_banners' %}" class="sidebar-link {% if active_page == 'banners' %}active{% endif %}">
+                <span class="sidebar-link-inner"><i class="bi bi-images"></i> Banners &amp; Top Bar</span>
+            </a>
+            <a href="{% url 'admin_recipes' %}" class="sidebar-link {% if active_page == 'recipes' %}active{% endif %}">
+                <span class="sidebar-link-inner"><i class="bi bi-journal-richtext"></i> Recipes</span>
+            </a>
+            <a href="{% url 'admin_details_messages' %}" class="sidebar-link {% if active_page == 'messages' %}active{% endif %}">
+                <span class="sidebar-link-inner"><i class="bi bi-chat-left-text"></i> Details &amp; Messages</span>
+                {% if sb_unread_msgs %}<span class="sidebar-badge">{{ sb_unread_msgs }}</span>{% endif %}
+            </a>
+
+            <div class="sidebar-section-label">Quick Views</div>
+            <a href="{% url 'admin_products' %}" class="sidebar-quick-item">
+                <span>In Stock Products</span>
+                <span class="sidebar-quick-count">{{ sb_in_stock|default:"0" }}</span>
+            </a>
+            <a href="{% url 'admin_orders' %}?status=pending" class="sidebar-quick-item">
+                <span>Pending Orders</span>
+                <span class="sidebar-quick-count">{{ sb_pending_orders|default:"0" }}</span>
+            </a>
+            <a href="{% url 'admin_products' %}" class="sidebar-quick-item">
+                <span>Out of Stock</span>
+                <span class="sidebar-quick-count">{{ sb_out_stock|default:"0" }}</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-user-card">
+            <div class="d-flex align-items-center gap-2 min-width-0">
+                <div class="user-avatar">{{ request.user.username|slice:":2" }}</div>
+                <div class="lh-sm text-truncate">
+                    <div class="fw-semibold text-truncate" style="font-size: 0.8rem;">{{ request.user.get_full_name|default:request.user.username }}</div>
+                    <small class="text-muted" style="font-size: 0.7rem;">Store Owner</small>
+                </div>
+            </div>
+            <div class="d-flex gap-1">
+                <a href="{% url 'home' %}" target="_blank" class="btn btn-sm btn-light p-1 px-2 rounded-3" title="View Storefront"><i class="bi bi-box-arrow-up-right" style="font-size: 0.78rem;"></i></a>
+                <a href="{% url 'admin_logout' %}" class="btn btn-sm btn-light p-1 px-2 rounded-3 text-danger" title="Logout"><i class="bi bi-box-arrow-right" style="font-size: 0.78rem;"></i></a>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="admin-main">
+        <div class="admin-page-header">
+            <div class="d-flex align-items-center gap-3">
+                <button class="btn btn-light btn-sm d-lg-none rounded-3 border" type="button" onclick="document.getElementById('adminSidebar').classList.toggle('show')">
+                    <i class="bi bi-list fs-5"></i>
+                </button>
+                <div>
+                    <h1 class="page-heading-title">{% block page_heading %}Good Day, {{ request.user.username }}{% endblock %}</h1>
+                    <div class="page-heading-date">{{ sb_today_date }}</div>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <a href="{% url 'admin_reports' %}" class="header-pill-btn d-none d-sm-inline-flex">
+                    <i class="bi bi-calendar3"></i> Last 30 days
+                </a>
+                <a href="{% url 'admin_details_messages' %}" class="header-pill-btn position-relative" title="Messages">
+                    <i class="bi bi-bell"></i>
+                    {% if sb_unread_msgs %}
+                    <span class="position-absolute top-0 start-100 translate-middle p-1 bg-danger border border-light rounded-circle"></span>
+                    {% endif %}
+                </a>
+                {% block header_action %}
+                <a href="{% url 'admin_export_csv' %}" class="header-primary-btn">
+                    <i class="bi bi-upload"></i> Export
+                </a>
+                {% endblock %}
+            </div>
+        </div>
+
+        {% if messages %}
+            {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show rounded-4 border-0 shadow-sm mb-3" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            {% endfor %}
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

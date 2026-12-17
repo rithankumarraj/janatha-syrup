@@ -1,0 +1,341 @@
+{% extends 'admin_panel/base_admin.html' %}
+{% block title %}Products{% endblock %}
+{% block page_heading %}Products Management{% endblock %}
+
+{% block content %}
+<div class="panel-card">
+    <div class="panel-card-header flex-wrap gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <h6 class="mb-0 fw-bold">All Products ({{ products|length }})</h6>
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <form method="GET" class="d-flex gap-2">
+                <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm rounded-3" placeholder="Search products...">
+                <select name="category" class="form-select form-select-sm rounded-3" onchange="this.form.submit()">
+                    <option value="">All Categories</option>
+                    {% for cat in categories %}
+                    <option value="{{ cat.id }}" {% if cat_id == cat.id|stringformat:'s' %}selected{% endif %}>{{ cat.name }}</option>
+                    {% endfor %}
+                </select>
+                <button class="btn btn-sm btn-light border rounded-3" type="submit">Filter</button>
+            </form>
+            <button type="button" class="btn btn-sm btn-danger px-3 fw-semibold" onclick="openAddProductModal()">
+                <i class="bi bi-plus-lg me-1"></i>Add Product
+            </button>
+        </div>
+    </div>
+
+    <div class="table-responsive d-none d-md-block">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>Category</th>
+                    <th>Selling / Offer</th>
+                    <th>Cost &amp; Tax</th>
+                    <th>Stock</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in products %}
+                <tr>
+                    <td>
+                        <div class="d-flex align-items-center gap-3">
+                            <img src="{{ p.image_url }}" alt="{{ p.name }}" width="44" height="44" class="rounded-3 object-fit-cover border">
+                            <div>
+                                <div class="fw-semibold">{{ p.name }}</div>
+                                <div class="text-muted">{{ p.get_size_display }}{% if p.featured %} &middot; <span class="text-danger fw-medium">Featured</span>{% endif %}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td>{{ p.category.name }}</td>
+                    <td>
+                        <span class="fw-bold">&#8377;{{ p.effective_price }}</span>
+                        {% if p.discount_price %}
+                        <small class="text-muted text-decoration-line-through ms-1">&#8377;{{ p.price }}</small>
+                        {% endif %}
+                    </td>
+                    <td class="text-muted">
+                        Cost: &#8377;{{ p.cost_price }} &middot; Tax: {{ p.tax_percent }}%
+                    </td>
+                    <td>
+                        {% if p.in_stock %}
+                        <span class="status-pill status-delivered"><span class="status-dot"></span>In Stock</span>
+                        {% else %}
+                        <span class="status-pill status-cancelled"><span class="status-dot"></span>Out of Stock</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <button type="button"
+                                class="btn btn-sm btn-light border rounded-3 me-1"
+                                onclick="openProductPincodeModal(this)"
+                                data-id="{{ p.id }}"
+                                data-name="{{ p.name }}"
+                                data-pincodes="{{ p.available_pincodes }}"
+                                title="Edit Deliverable PINs">
+                            <i class="bi bi-geo-alt"></i> {{ p.pincode_list|length }} PINs
+                        </button>
+                        <button type="button"
+                                class="btn btn-sm btn-light border rounded-3 me-1"
+                                onclick="openEditProductModal(this)"
+                                data-id="{{ p.id }}"
+                                data-name="{{ p.name }}"
+                                data-category="{{ p.category_id }}"
+                                data-size="{{ p.size }}"
+                                data-price="{{ p.price }}"
+                                data-discount-price="{{ p.discount_price|default:'' }}"
+                                data-cost-price="{{ p.cost_price }}"
+                                data-tax-percent="{{ p.tax_percent }}"
+                                data-packing-cost="{{ p.packing_cost }}"
+                                data-shipping-cost="{{ p.shipping_cost }}"
+                                data-description="{{ p.description }}"
+                                data-ingredients="{{ p.ingredients }}"
+                                data-in-stock="{{ p.in_stock|yesno:'true,false' }}"
+                                data-featured="{{ p.featured|yesno:'true,false' }}">
+                            <i class="bi bi-pencil"></i> Edit
+                        </button>
+                        <form method="POST" action="{% url 'admin_product_delete' p.id %}" class="d-inline" onsubmit="return confirm('Delete {{ p.name }}?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-3"><i class="bi bi-trash"></i></button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-5">No products found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Mobile Cards -->
+    <div class="mobile-card-list d-md-none">
+        {% for p in products %}
+        <div class="mobile-data-card">
+            <div class="d-flex align-items-start gap-3 mb-2">
+                <img src="{{ p.image_url }}" alt="{{ p.name }}" width="52" height="52" class="rounded-3 object-fit-cover border flex-shrink-0">
+                <div class="flex-grow-1 min-width-0">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div class="fw-bold small">{{ p.name }}</div>
+                        {% if p.in_stock %}
+                        <span class="status-pill status-delivered flex-shrink-0" style="font-size:0.68rem;padding:2px 8px;"><span class="status-dot"></span>In Stock</span>
+                        {% else %}
+                        <span class="status-pill status-cancelled flex-shrink-0" style="font-size:0.68rem;padding:2px 8px;"><span class="status-dot"></span>Out</span>
+                        {% endif %}
+                    </div>
+                    <div class="text-muted" style="font-size: 0.75rem;">
+                        {{ p.category.name }} &middot; {{ p.get_size_display }}{% if p.featured %} &middot; <span class="text-danger fw-semibold">Featured</span>{% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="d-flex justify-content-between align-items-center pt-2 border-top" style="border-color:#f3f4f6 !important;">
+                <div>
+                    <span class="fw-bold">&#8377;{{ p.effective_price }}</span>
+                    {% if p.discount_price %}
+                    <small class="text-muted text-decoration-line-through ms-1">&#8377;{{ p.price }}</small>
+                    {% endif %}
+                    <div class="text-muted" style="font-size: 0.72rem;">Cost: &#8377;{{ p.cost_price }} &middot; Tax: {{ p.tax_percent }}%</div>
+                </div>
+                <div class="d-flex gap-1">
+                    <button type="button"
+                            class="btn btn-sm btn-light border rounded-3"
+                            onclick="openEditProductModal(this)"
+                            data-id="{{ p.id }}"
+                            data-name="{{ p.name }}"
+                            data-category="{{ p.category_id }}"
+                            data-size="{{ p.size }}"
+                            data-price="{{ p.price }}"
+                            data-discount-price="{{ p.discount_price|default:'' }}"
+                            data-cost-price="{{ p.cost_price }}"
+                            data-tax-percent="{{ p.tax_percent }}"
+                            data-packing-cost="{{ p.packing_cost }}"
+                            data-shipping-cost="{{ p.shipping_cost }}"
+                            data-description="{{ p.description }}"
+                            data-ingredients="{{ p.ingredients }}"
+                            data-in-stock="{{ p.in_stock|yesno:'true,false' }}"
+                            data-featured="{{ p.featured|yesno:'true,false' }}">
+                        <i class="bi bi-pencil"></i> Edit
+                    </button>
+                    <form method="POST" action="{% url 'admin_product_delete' p.id %}" class="d-inline" onsubmit="return confirm('Delete {{ p.name }}?');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-3"><i class="bi bi-trash"></i></button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="text-center text-muted py-4 small">No products found.</div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Separate JS Modal: Add / Edit Product (Large Modal) -->
+<div class="modal fade" id="productModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 rounded-4 shadow-lg">
+            <div class="modal-header border-bottom px-4 py-3">
+                <h5 class="modal-title fw-bold" id="productModalTitle">Add New Product</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" enctype="multipart/form-data" id="productModalForm" class="d-flex flex-column overflow-hidden" style="min-height: 0;">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="save_product">
+                <input type="hidden" name="product_id" id="prodId" value="">
+                <div class="modal-body p-4 p-md-5" style="overflow-y: auto; max-height: calc(100vh - 190px);">
+                    <div class="row g-3">
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold">Product Name *</label>
+                            <input type="text" name="name" id="prodName" class="form-control" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Category *</label>
+                            <select name="category" id="prodCategory" class="form-select" required onchange="toggleNewCategoryInput(this.value)">
+                                {% for cat in categories %}
+                                <option value="{{ cat.id }}">{{ cat.name }}</option>
+                                {% endfor %}
+                                <option value="__new__">+ Add New Category...</option>
+                            </select>
+                            <input type="text" name="new_category_name" id="newCategoryInput" class="form-control mt-2 d-none" placeholder="Enter new category name...">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Size</label>
+                            <select name="size" id="prodSize" class="form-select">
+                                {% for val, label in size_choices %}
+                                <option value="{{ val }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Selling Price (&#8377;) *</label>
+                            <input type="number" step="0.01" name="price" id="prodPrice" class="form-control" value="150" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Offer Price (&#8377;)</label>
+                            <input type="number" step="0.01" name="discount_price" id="prodDiscountPrice" class="form-control">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Cost Price (&#8377;)</label>
+                            <input type="number" step="0.01" name="cost_price" id="prodCostPrice" class="form-control" value="0">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Tax / GST (%)</label>
+                            <input type="number" step="0.01" name="tax_percent" id="prodTaxPercent" class="form-control" value="0">
+                        </div>
+
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Packing Cost (&#8377;)</label>
+                            <input type="number" step="0.01" name="packing_cost" id="prodPackingCost" class="form-control" value="0">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Shipping Cost (&#8377;)</label>
+                            <input type="number" step="0.01" name="shipping_cost" id="prodShippingCost" class="form-control" value="0">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Product Image <span id="prodImageHint" class="text-muted fw-normal"></span></label>
+                            <input type="file" name="image" id="prodImage" class="form-control">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Hover Image <span class="text-muted fw-normal">(optional)</span></label>
+                            <input type="file" name="secondary_image" id="prodSecondaryImage" class="form-control">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Description *</label>
+                            <textarea name="description" id="prodDescription" rows="4" class="form-control" required></textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Ingredients</label>
+                            <textarea name="ingredients" id="prodIngredients" rows="4" class="form-control"></textarea>
+                        </div>
+
+                        <div class="col-12 d-flex gap-4 pt-2">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="in_stock" id="prodInStock" checked>
+                                <label class="form-check-label fw-medium" for="prodInStock">In Stock</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="featured" id="prodFeatured">
+                                <label class="form-check-label fw-medium" for="prodFeatured">Featured on Homepage</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top px-4 py-3">
+                    <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger px-4 fw-semibold" id="productModalSubmit">Add Product</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% include 'admin_panel/_product_pincode_modal.html' %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let productModal;
+document.addEventListener('DOMContentLoaded', () => {
+    productModal = new bootstrap.Modal(document.getElementById('productModal'));
+});
+
+function toggleNewCategoryInput(val) {
+    const inp = document.getElementById('newCategoryInput');
+    if (val === '__new__') {
+        inp.classList.remove('d-none');
+        inp.required = true;
+        inp.focus();
+    } else {
+        inp.classList.add('d-none');
+        inp.required = false;
+        inp.value = '';
+    }
+}
+
+function openAddProductModal() {
+    document.getElementById('productModalTitle').textContent = 'Add New Product';
+    document.getElementById('productModalSubmit').textContent = 'Add Product';
+    document.getElementById('prodId').value = '';
+    document.getElementById('prodName').value = '';
+    toggleNewCategoryInput('');
+    document.getElementById('prodSize').value = '750ml';
+    document.getElementById('prodPrice').value = '150';
+    document.getElementById('prodDiscountPrice').value = '';
+    document.getElementById('prodCostPrice').value = '0';
+    document.getElementById('prodTaxPercent').value = '0';
+    document.getElementById('prodPackingCost').value = '0';
+    document.getElementById('prodShippingCost').value = '0';
+    document.getElementById('prodDescription').value = '';
+    document.getElementById('prodIngredients').value = '';
+    document.getElementById('prodInStock').checked = true;
+    document.getElementById('prodFeatured').checked = false;
+    document.getElementById('prodImage').required = true;
+    document.getElementById('prodImageHint').textContent = '*';
+    productModal.show();
+}
+
+function openEditProductModal(btn) {
+    const d = btn.dataset;
+    document.getElementById('productModalTitle').textContent = 'Edit Product: ' + d.name;
+    document.getElementById('productModalSubmit').textContent = 'Save Changes';
+    document.getElementById('prodId').value = d.id;
+    document.getElementById('prodName').value = d.name;
+    document.getElementById('prodCategory').value = d.category;
+    toggleNewCategoryInput(d.category);
+    document.getElementById('prodSize').value = d.size;
+    document.getElementById('prodPrice').value = d.price;
+    document.getElementById('prodDiscountPrice').value = d.discountPrice;
+    document.getElementById('prodCostPrice').value = d.costPrice;
+    document.getElementById('prodTaxPercent').value = d.taxPercent;
+    document.getElementById('prodPackingCost').value = d.packingCost;
+    document.getElementById('prodShippingCost').value = d.shippingCost;
+    document.getElementById('prodDescription').value = d.description;
+    document.getElementById('prodIngredients').value = d.ingredients;
+    document.getElementById('prodInStock').checked = (d.inStock === 'true');
+    document.getElementById('prodFeatured').checked = (d.featured === 'true');
+    document.getElementById('prodImage').required = false;
+    document.getElementById('prodImageHint').textContent = '(optional)';
+    productModal.show();
+}
+</script>
+{% endblock %}

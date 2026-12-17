@@ -1,0 +1,199 @@
+{% extends 'admin_panel/base_admin.html' %}
+{% load static %}
+{% block title %}Order #{{ order.order_number }}{% endblock %}
+{% block page_heading %}Order #{{ order.order_number }}{% endblock %}
+
+{% block extra_css %}
+<style>
+@media print {
+    .admin-sidebar, .admin-page-header, .no-print {
+        display: none !important;
+    }
+    .admin-main {
+        padding: 0 !important;
+    }
+    .panel-card {
+        box-shadow: none !important;
+        border: 1px solid #ddd !important;
+    }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Top Order Header Bar -->
+<div class="panel-card p-3 p-md-4 mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <h5 class="fw-bold mb-0">Order #{{ order.order_number }}</h5>
+                <span class="status-pill status-{{ order.status }}">
+                    <span class="status-dot"></span> {{ order.get_status_display }}
+                </span>
+                <span class="badge bg-light text-dark border rounded-pill">{{ order.get_payment_method_display }}</span>
+            </div>
+            <div class="text-muted small">
+                <i class="bi bi-clock me-1"></i>Placed on {{ order.created_at|date:"F d, Y · h:i A" }}
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 no-print">
+            <a href="{% url 'admin_orders' %}" class="btn btn-sm btn-light border rounded-3">
+                <i class="bi bi-arrow-left me-1"></i>Back
+            </a>
+            <a href="{% url 'order_bill' order.order_number %}" target="_blank" class="btn btn-sm btn-danger px-3">
+                <i class="bi bi-receipt me-1"></i>View Bill
+            </a>
+            <button type="button" onclick="window.print()" class="btn btn-sm btn-light border rounded-3">
+                <i class="bi bi-printer me-1"></i>Print Slip
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Ordered Products Card -->
+<div class="panel-card p-3 p-md-4 mb-3">
+    <h6 class="fw-bold mb-3"><i class="bi bi-box-seam me-2 text-danger"></i>Ordered Products ({{ items|length }})</h6>
+
+    <div class="d-flex flex-column gap-2 mb-3">
+        {% for item in items %}
+        <div class="p-3 rounded-3 border bg-light bg-opacity-50 d-flex align-items-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-3">
+                {% if item.product %}
+                <img src="{{ item.product.image_url }}" alt="{{ item.product_name }}" width="48" height="48" class="rounded-3 object-fit-cover border bg-white">
+                {% else %}
+                <div class="rounded-3 border bg-white d-flex align-items-center justify-content-center text-muted" style="width:48px;height:48px;"><i class="bi bi-cup-straw"></i></div>
+                {% endif %}
+                <div>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="fw-bold small">{{ item.product_name }}</span>
+                        {% if item.product %}
+                        <span class="badge bg-white text-muted border rounded-pill" style="font-size:0.68rem;">{{ item.product.category.name }}</span>
+                        {% endif %}
+                    </div>
+                    <div class="text-muted" style="font-size:0.78rem;">
+                        {% if item.product %}Size: {{ item.product.get_size_display }} &middot; {% endif %}Price: &#8377;{{ item.price|floatformat:2 }} each
+                    </div>
+                </div>
+            </div>
+            <div class="text-end flex-shrink-0">
+                <div class="text-muted small">Qty: <strong>{{ item.quantity }}</strong></div>
+                <div class="fw-bold">&#8377;{{ item.subtotal|floatformat:2 }}</div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="border-top pt-3 small">
+        <div class="d-flex justify-content-between py-1">
+            <span class="text-muted">Items Subtotal</span>
+            <span>&#8377;{{ items_subtotal|floatformat:2 }}</span>
+        </div>
+        <div class="d-flex justify-content-between py-1">
+            <span class="text-muted">Included GST</span>
+            <span>&#8377;{{ total_gst|floatformat:2 }}</span>
+        </div>
+        <div class="d-flex justify-content-between py-1">
+            <span class="text-muted">Packing &amp; Shipping ({{ order.state }})</span>
+            <span>&#8377;{{ logistics_total|floatformat:2 }}</span>
+        </div>
+        <div class="d-flex justify-content-between pt-2 mt-2 border-top fs-5 fw-bold">
+            <span>Grand Total</span>
+            <span style="color:#D41920;">&#8377;{{ order.total|floatformat:2 }}</span>
+        </div>
+    </div>
+</div>
+
+<!-- 2-Column Bottom Cards: Customer & Destination + Payment & Fulfillment -->
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="panel-card p-3 p-md-4 h-100">
+            <h6 class="fw-bold mb-3"><i class="bi bi-person me-2 text-danger"></i>Customer &amp; Destination</h6>
+
+            <div class="mb-3">
+                <div class="text-muted fw-bold" style="font-size:0.68rem;letter-spacing:0.05em;">CUSTOMER NAME</div>
+                <div class="fw-bold">{{ order.full_name }}</div>
+            </div>
+
+            <div class="mb-3">
+                <div class="text-muted fw-bold" style="font-size:0.68rem;letter-spacing:0.05em;">CONTACT PHONE</div>
+                <a href="tel:{{ order.phone }}" class="text-decoration-none fw-semibold text-danger">
+                    <i class="bi bi-telephone me-1"></i>{{ order.phone }}
+                </a>
+            </div>
+
+            <div class="mb-3">
+                <div class="text-muted fw-bold" style="font-size:0.68rem;letter-spacing:0.05em;">REGISTERED ACCOUNT</div>
+                <div class="small">
+                    {% if order.user %}
+                    <strong>{{ order.user.username }}</strong> ({{ order.email }})
+                    {% else %}
+                    Guest ({{ order.email }})
+                    {% endif %}
+                </div>
+            </div>
+
+            <div>
+                <div class="text-muted fw-bold mb-1" style="font-size:0.68rem;letter-spacing:0.05em;">DESTINATION ADDRESS</div>
+                <div class="p-3 rounded-3 border bg-light bg-opacity-50 small">
+                    <div>{{ order.address }}</div>
+                    <div class="fw-semibold mt-1">{{ order.city }}, {{ order.state }} - {{ order.pincode }}</div>
+                    {% if order.latitude and order.longitude %}
+                    <a href="https://www.google.com/maps/search/?api=1&query={{ order.latitude }},{{ order.longitude }}"
+                       target="_blank" rel="noopener noreferrer"
+                       class="d-inline-block mt-2 text-danger text-decoration-none fw-semibold" style="font-size:0.78rem;">
+                        <i class="bi bi-geo-alt-fill me-1"></i>Open Exact GPS Pin in Google Maps
+                    </a>
+                    {% else %}
+                    <a href="https://www.google.com/maps/search/?api=1&query={{ order.address|urlencode }}%2C%20{{ order.city|urlencode }}%2C%20{{ order.state|urlencode }}%20{{ order.pincode|urlencode }}%2C%20India"
+                       target="_blank" rel="noopener noreferrer"
+                       class="d-inline-block mt-2 text-danger text-decoration-none fw-semibold" style="font-size:0.78rem;">
+                        <i class="bi bi-map me-1"></i>Open in Google Maps
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="panel-card p-3 p-md-4 h-100 d-flex flex-column justify-content-between">
+            <div>
+                <h6 class="fw-bold mb-3"><i class="bi bi-credit-card me-2 text-danger"></i>Payment &amp; Fulfillment</h6>
+
+                <div class="mb-3">
+                    <div class="text-muted fw-bold" style="font-size:0.68rem;letter-spacing:0.05em;">PAYMENT METHOD</div>
+                    <div class="fw-semibold">{{ order.get_payment_method_display }}</div>
+                </div>
+
+                <div class="mb-3">
+                    <div class="text-muted fw-bold mb-1" style="font-size:0.68rem;letter-spacing:0.05em;">CURRENT SHIPMENT STATUS</div>
+                    <span class="status-pill status-{{ order.status }}">
+                        <span class="status-dot"></span> {{ order.get_status_display }}
+                    </span>
+                </div>
+
+                <div class="mb-3">
+                    <div class="text-muted fw-bold" style="font-size:0.68rem;letter-spacing:0.05em;">ORDER NUMBER</div>
+                    <code>#{{ order.order_number }}</code>
+                </div>
+
+                <div class="mb-3">
+                    <div class="text-muted fw-bold" style="font-size:0.68rem;letter-spacing:0.05em;">LAST UPDATED</div>
+                    <div class="small text-muted">{{ order.updated_at|date:"d M Y, h:i A" }}</div>
+                </div>
+            </div>
+
+            <form method="POST" class="d-flex gap-2 align-items-center pt-3 border-top no-print">
+                {% csrf_token %}
+                <span class="small text-muted fw-semibold">Status:</span>
+                <select name="status" class="form-select form-select-sm flex-grow-1">
+                    {% for val, label in status_choices %}
+                    <option value="{{ val }}" {% if order.status == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-sm btn-danger px-3 fw-semibold">Save</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

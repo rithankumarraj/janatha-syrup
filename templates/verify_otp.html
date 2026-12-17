@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Verify OTP{% endblock %}
+
+{% block content %}
+<section class="page-header page-header-sm">
+    <div class="container">
+        <h1 class="page-title">OTP <span class="text-gradient">Verification</span></h1>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb justify-content-center">
+                <li class="breadcrumb-item"><a href="{% url 'home' %}">Home</a></li>
+                <li class="breadcrumb-item"><a href="{% url 'checkout' %}">Checkout</a></li>
+                <li class="breadcrumb-item active">Verify OTP</li>
+            </ol>
+        </nav>
+    </div>
+</section>
+
+<section class="section-padding">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-6 col-lg-5">
+                <div class="card border-0 shadow-sm rounded-4 p-4">
+                    <div class="text-center mb-3">
+                        <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-danger bg-opacity-10 text-danger mb-2"
+                            style="width: 56px; height: 56px;">
+                            <i class="bi bi-shield-lock-fill fs-3"></i>
+                        </div>
+                        <h4 class="fw-bold mb-1">Verify Your Profile</h4>
+                        <p class="text-muted small mb-0">
+                            A 6-digit OTP has been generated for <strong>{{ email }}</strong> &amp; <strong>{{ phone
+                                }}</strong> to verify your profile and confirm your order (<strong>₹{{
+                                final_total|floatformat:2 }}</strong>).
+                        </p>
+                    </div>
+
+                    {% if otp_preview %}
+                    <div class="alert alert-light border text-center py-2 mb-3">
+                        <small class="text-muted d-block">Verification OTP</small>
+                        <strong class="fs-4 text-danger" style="letter-spacing: 6px;">{{ otp_preview }}</strong>
+                    </div>
+                    {% endif %}
+
+                    <form method="POST">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Enter 6-Digit OTP *</label>
+                            <input type="text" name="otp" maxlength="6" pattern="\d{6}"
+                                class="form-control form-control-lg text-center fw-bold" style="letter-spacing: 6px;"
+                                placeholder="000000" required autofocus>
+                        </div>
+                        <button type="submit" class="btn btn-primary-janatha btn-lg w-100 fw-semibold">
+                            Verify &amp; Place Order
+                        </button>
+                    </form>
+
+                    <form method="POST" class="text-center mt-3">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="resend">
+                        <button type="submit" class="btn btn-link btn-sm text-danger text-decoration-none">
+                            <i class="bi bi-arrow-clockwise me-1"></i>Resend OTP
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

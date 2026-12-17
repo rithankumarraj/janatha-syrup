@@ -13,11 +13,45 @@
                     <div class="text-center mb-4">
                         <img src="{% static 'images/logo.png' %}" alt="Janatha Syrup" class="auth-logo">
                         <h2 class="auth-title">Welcome Back</h2>
-                        <p class="text-muted">Sign in to your account</p>
+                        <p class="text-muted">Sign in with Email / Phone OTP or Password</p>
                     </div>
+
+                    <!-- OTP Login (Default for Auto-Created Checkout Profiles) -->
+                    {% if otp_step %}
+                    <form method="POST" class="mb-4">
+                        {% csrf_token %}
+                        <input type="hidden" name="login_mode" value="verify_otp">
+                        <div class="alert alert-light border text-center py-2 mb-3">
+                            <small class="text-muted d-block">OTP for <strong>{{ identifier }}</strong></small>
+                            <strong class="fs-4 text-danger" style="letter-spacing: 5px;">{{ otp_preview }}</strong>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Enter 6-Digit OTP</label>
+                            <input type="text" name="otp" maxlength="6" class="form-control text-center fw-bold" style="letter-spacing: 5px;" placeholder="000000" required autofocus>
+                        </div>
+                        <button type="submit" class="btn btn-primary-janatha btn-lg w-100">
+                            Verify OTP &amp; Sign In
+                        </button>
+                    </form>
+                    {% else %}
+                    <form method="POST" class="mb-4">
+                        {% csrf_token %}
+                        <input type="hidden" name="login_mode" value="send_otp">
+                        <div class="mb-3">
+                            <label class="form-label">Email or Phone Number</label>
+                            <input type="text" name="identifier" class="form-control" placeholder="Enter email or phone..." required>
+                        </div>
+                        <button type="submit" class="btn btn-primary-janatha btn-lg w-100">
+                            <i class="bi bi-shield-lock me-2"></i>Send Login OTP
+                        </button>
+                    </form>
+                    {% endif %}
+
+                    <div class="text-center text-muted small my-3">OR SIGN IN WITH PASSWORD</div>
 
                     <form method="POST" id="loginForm">
                         {% csrf_token %}
+                        <input type="hidden" name="login_mode" value="password">
                         <div class="mb-3">
                             <label class="form-label">Username</label>
                             {{ form.username }}
@@ -26,8 +60,8 @@
                             <label class="form-label">Password</label>
                             {{ form.password }}
                         </div>
-                        <button type="submit" class="btn btn-primary-janatha btn-lg w-100">
-                            <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
+                        <button type="submit" class="btn btn-outline-janatha w-100">
+                            <i class="bi bi-box-arrow-in-right me-2"></i>Sign In with Password
                         </button>
                     </form>
 

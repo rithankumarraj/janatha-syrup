@@ -34,7 +34,7 @@
                         </div>
                         <div>
                             <h6>Our Address</h6>
-                            <p>Janatha Syrup Manufacturing Co.<br>Industrial Area, Tamil Nadu, India</p>
+                            <p style="white-space: pre-line;">{{ site_settings.contact_address|default:"Janatha Syrup Manufacturing Co.\nIndustrial Area, Tamil Nadu, India" }}</p>
                         </div>
                     </div>
                     <div class="contact-info-item">
@@ -43,7 +43,7 @@
                         </div>
                         <div>
                             <h6>Phone</h6>
-                            <p>+91 9566611866</p>
+                            <p>{{ site_settings.contact_phone|default:"+91 9566611866" }}</p>
                         </div>
                     </div>
                     <div class="contact-info-item">
@@ -52,7 +52,7 @@
                         </div>
                         <div>
                             <h6>Email</h6>
-                            <p>info@janatasyrup.com<br>orders@janatasyrup.com</p>
+                            <p>{{ site_settings.contact_email|default:"info@janatasyrup.com" }}</p>
                         </div>
                     </div>
                     <div class="contact-info-item">
@@ -61,7 +61,7 @@
                         </div>
                         <div>
                             <h6>Business Hours</h6>
-                            <p>Mon - Sat: 9:00 AM - 6:00 PM<br>Sunday: Closed</p>
+                            <p>{{ site_settings.contact_hours|default:"Mon - Sat: 9:00 AM - 6:00 PM | Sunday: Closed" }}</p>
                         </div>
                     </div>
                 </div>

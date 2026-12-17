@@ -52,6 +52,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'shop.middleware.VisitorTrackingMiddleware',
 ]
 
 ROOT_URLCONF = 'janatha_syrup.urls'
@@ -136,6 +137,9 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 # WhiteNoise configuration for Vercel serverless
 WHITENOISE_USE_FINDERS = True
 STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
     'staticfiles': {
         'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
     },
@@ -147,6 +151,9 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 # Default primary key field type
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Required for YouTube embedded iframes to avoid Error 153
+SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
 
 # Login/Logout redirects
 LOGIN_URL = '/login/'

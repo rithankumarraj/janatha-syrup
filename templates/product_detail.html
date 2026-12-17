@@ -89,7 +89,7 @@
                     {% if product.in_stock %}
                     <form action="{% url 'add_to_cart' product.id %}" method="POST" class="add-to-cart-detail">
                         {% csrf_token %}
-                        <div class="d-flex align-items-center gap-3 mb-4">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
                             <div class="quantity-selector">
                                 <button type="button" class="qty-btn qty-minus" onclick="changeQty(-1)">
                                     <i class="bi bi-dash"></i>
@@ -99,12 +99,25 @@
                                     <i class="bi bi-plus"></i>
                                 </button>
                             </div>
-                            <button type="submit" class="btn btn-primary-janatha btn-lg flex-grow-1">
+                            <button type="submit" class="btn btn-outline-janatha btn-lg flex-grow-1">
                                 <i class="bi bi-bag-plus me-2"></i>Add to Cart
+                            </button>
+                            <button type="submit" name="buy_now" value="1" class="btn btn-primary-janatha btn-lg flex-grow-1">
+                                Buy Now
                             </button>
                         </div>
                     </form>
                     {% endif %}
+
+                    <!-- Pincode Availability Checker -->
+                    <div class="p-3 rounded-3 border bg-light mb-4">
+                        <label class="form-label small fw-semibold mb-2"><i class="bi bi-geo-alt-fill text-danger me-1"></i>Check Delivery Availability</label>
+                        <div class="input-group input-group-sm">
+                            <input type="text" id="pincodeCheckInput" class="form-control" maxlength="10" placeholder="Enter pincode (e.g. 600001)">
+                            <button type="button" class="btn btn-primary-janatha" onclick="checkPincodeAvailability()">Check</button>
+                        </div>
+                        <div id="pincodeCheckResult" class="small mt-2 d-none"></div>
+                    </div>
 
                     <!-- Features -->
                     <div class="product-features">
@@ -270,6 +283,23 @@ function changeQty(delta) {
     if (val < 1) val = 1;
     if (val > 20) val = 20;
     input.value = val;
+}
+
+function checkPincodeAvailability() {
+    const pin = document.getElementById('pincodeCheckInput').value.trim();
+    const box = document.getElementById('pincodeCheckResult');
+    box.classList.remove('d-none', 'text-success', 'text-danger');
+    if (!pin) {
+        box.textContent = 'Please enter a pincode.';
+        box.classList.add('text-danger');
+        return;
+    }
+    fetch(`{% url 'check_pincode' %}?pincode=${encodeURIComponent(pin)}&product_id={{ product.id }}`)
+        .then(r => r.json())
+        .then(data => {
+            box.textContent = data.message;
+            box.classList.add(data.available ? 'text-success' : 'text-danger');
+        });
 }
 </script>
 {% endblock %}

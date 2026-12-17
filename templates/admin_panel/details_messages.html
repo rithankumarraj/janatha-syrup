@@ -1,0 +1,204 @@
+{% extends 'admin_panel/base_admin.html' %}
+{% block title %}Details & Messages{% endblock %}
+{% block page_heading %}Storefront Details &amp; User Messages{% endblock %}
+
+{% block content %}
+<!-- 4 Subpage Navigation Tabs -->
+<div class="panel-card p-2 mb-4">
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'admin_details_messages' %}?tab=messages"
+           class="btn btn-sm px-3 py-2 fw-semibold rounded-3 {% if active_tab == 'messages' %}btn-danger{% else %}btn-light text-muted{% endif %}">
+            <i class="bi bi-chat-left-text me-1"></i>Messages &amp; Subscribers
+            {% if unread_count %}<span class="badge bg-white text-danger ms-1">{{ unread_count }}</span>{% endif %}
+        </a>
+        <a href="{% url 'admin_details_messages' %}?tab=about"
+           class="btn btn-sm px-3 py-2 fw-semibold rounded-3 {% if active_tab == 'about' %}btn-danger{% else %}btn-light text-muted{% endif %}">
+            <i class="bi bi-info-circle me-1"></i>About Us
+        </a>
+        <a href="{% url 'admin_details_messages' %}?tab=contact"
+           class="btn btn-sm px-3 py-2 fw-semibold rounded-3 {% if active_tab == 'contact' %}btn-danger{% else %}btn-light text-muted{% endif %}">
+            <i class="bi bi-telephone me-1"></i>Contact Details
+        </a>
+        <a href="{% url 'admin_details_messages' %}?tab=youtube"
+           class="btn btn-sm px-3 py-2 fw-semibold rounded-3 {% if active_tab == 'youtube' %}btn-danger{% else %}btn-light text-muted{% endif %}">
+            <i class="bi bi-youtube me-1"></i>YouTube Video Player
+        </a>
+    </div>
+</div>
+
+{% if active_tab == 'messages' %}
+<!-- SUBPAGE 1: Customer Messages & Newsletter -->
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="panel-card">
+            <div class="panel-card-header">
+                <h6 class="mb-0 fw-bold">Customer Messages ({{ unread_count }} Unread)</h6>
+            </div>
+            <div class="list-group list-group-flush">
+                {% for msg in contact_messages %}
+                <div class="list-group-item {% if not msg.is_read %}bg-warning bg-opacity-10{% endif %}">
+                    <div class="d-flex justify-content-between align-items-start mb-1">
+                        <div>
+                            <strong>{{ msg.name }}</strong>
+                            <small class="text-muted ms-1">({{ msg.email }}{% if msg.phone %} &middot; {{ msg.phone }}{% endif %})</small>
+                        </div>
+                        <small class="text-muted">{{ msg.created_at|date:"d M Y, H:i" }}</small>
+                    </div>
+                    <div class="fw-semibold small mb-1">{{ msg.subject }}</div>
+                    <p class="small text-muted mb-2">{{ msg.message }}</p>
+                    <div class="d-flex gap-2">
+                        <form method="POST">
+                            {% csrf_token %}
+                            <input type="hidden" name="tab" value="messages">
+                            <input type="hidden" name="action" value="toggle_read">
+                            <input type="hidden" name="message_id" value="{{ msg.id }}">
+                            <button type="submit" class="btn btn-sm btn-light border rounded-3">
+                                {% if msg.is_read %}Mark Unread{% else %}Mark Read{% endif %}
+                            </button>
+                        </form>
+                        <form method="POST" onsubmit="return confirm('Delete message?');">
+                            {% csrf_token %}
+                            <input type="hidden" name="tab" value="messages">
+                            <input type="hidden" name="action" value="delete_message">
+                            <input type="hidden" name="message_id" value="{{ msg.id }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-3">Delete</button>
+                        </form>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="p-4 text-center text-muted small">No customer messages yet.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="panel-card">
+            <div class="panel-card-header">
+                <h6 class="mb-0 fw-bold">Newsletter Subscribers ({{ subscribers|length }})</h6>
+            </div>
+            <ul class="list-group list-group-flush small">
+                {% for sub in subscribers %}
+                <li class="list-group-item d-flex justify-content-between">
+                    <span>{{ sub.email }}</span>
+                    <span class="text-muted">{{ sub.subscribed_at|date:"d M Y" }}</span>
+                </li>
+                {% empty %}
+                <li class="list-group-item text-center text-muted py-4">No subscribers yet.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+
+{% elif active_tab == 'about' %}
+<!-- SUBPAGE 2: Editable About Us -->
+<div class="panel-card" style="max-width: 780px;">
+    <div class="panel-card-header">
+        <div>
+            <h6 class="mb-0 fw-bold"><i class="bi bi-info-circle me-2 text-danger"></i>About Us Page Content</h6>
+            <small class="text-muted">Edit the title, subtitle, and story displayed on the storefront About page.</small>
+        </div>
+        <a href="{% url 'about' %}" target="_blank" class="btn btn-sm btn-light border rounded-3">Preview Page <i class="bi bi-box-arrow-up-right ms-1"></i></a>
+    </div>
+    <div class="p-4">
+        <form method="POST">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="save_about">
+            <div class="mb-3">
+                <label class="form-label small fw-semibold">About Title</label>
+                <input type="text" name="about_title" class="form-control form-control-sm" value="{{ site_settings.about_title }}">
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-semibold">About Subtitle</label>
+                <input type="text" name="about_subtitle" class="form-control form-control-sm" value="{{ site_settings.about_subtitle }}">
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-semibold">About Content</label>
+                <textarea name="about_content" rows="6" class="form-control form-control-sm">{{ site_settings.about_content }}</textarea>
+            </div>
+            <button type="submit" class="btn btn-danger btn-sm px-4 fw-semibold">Save About Us</button>
+        </form>
+    </div>
+</div>
+
+{% elif active_tab == 'contact' %}
+<!-- SUBPAGE 3: Editable Contact Details -->
+<div class="panel-card" style="max-width: 780px;">
+    <div class="panel-card-header">
+        <div>
+            <h6 class="mb-0 fw-bold"><i class="bi bi-telephone me-2 text-danger"></i>Storefront Contact Details</h6>
+            <small class="text-muted">Update address, phone, email, and business hours shown on the Contact page.</small>
+        </div>
+        <a href="{% url 'contact' %}" target="_blank" class="btn btn-sm btn-light border rounded-3">Preview Page <i class="bi bi-box-arrow-up-right ms-1"></i></a>
+    </div>
+    <div class="p-4">
+        <form method="POST">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="save_contact">
+            <div class="mb-3">
+                <label class="form-label small fw-semibold">Address</label>
+                <textarea name="contact_address" rows="3" class="form-control form-control-sm">{{ site_settings.contact_address }}</textarea>
+            </div>
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Phone</label>
+                    <input type="text" name="contact_phone" class="form-control form-control-sm" value="{{ site_settings.contact_phone }}">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Email</label>
+                    <input type="email" name="contact_email" class="form-control form-control-sm" value="{{ site_settings.contact_email }}">
+                </div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-semibold">Business Hours</label>
+                <input type="text" name="contact_hours" class="form-control form-control-sm" value="{{ site_settings.contact_hours }}">
+            </div>
+            <button type="submit" class="btn btn-danger btn-sm px-4 fw-semibold">Save Contact Details</button>
+        </form>
+    </div>
+</div>
+
+{% else %}
+<!-- SUBPAGE 4: Frontside YouTube Video Player -->
+<div class="panel-card" style="max-width: 780px;">
+    <div class="panel-card-header">
+        <div>
+            <h6 class="mb-0 fw-bold"><i class="bi bi-youtube me-2 text-danger"></i>Frontside YouTube Video Player</h6>
+            <small class="text-muted">Configure the embedded YouTube video section on the homepage.</small>
+        </div>
+        <a href="{% url 'home' %}" target="_blank" class="btn btn-sm btn-light border rounded-3">Preview Home <i class="bi bi-box-arrow-up-right ms-1"></i></a>
+    </div>
+    <div class="p-4">
+        <form method="POST">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="save_youtube">
+            <div class="mb-3">
+                <label class="form-label small fw-semibold">Video Section Title</label>
+                <input type="text" name="youtube_video_title" class="form-control form-control-sm" value="{{ site_settings.youtube_video_title }}">
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-semibold">YouTube Video URL</label>
+                <input type="url" name="youtube_video_url" class="form-control form-control-sm" placeholder="https://www.youtube.com/watch?v=..." value="{{ site_settings.youtube_video_url }}">
+                <small class="text-muted">Paste any YouTube watch or share URL. Leave blank to hide the video section on the homepage.</small>
+            </div>
+            {% if site_settings.youtube_embed_url %}
+            <div class="ratio ratio-16x9 rounded-3 overflow-hidden mb-2 border">
+                <iframe src="{{ site_settings.youtube_embed_url }}?rel=0"
+                        title="{{ site_settings.youtube_video_title }}"
+                        referrerpolicy="strict-origin-when-cross-origin"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        allowfullscreen></iframe>
+            </div>
+            <div class="mb-3">
+                <a href="{{ site_settings.youtube_video_url }}" target="_blank" rel="noopener noreferrer" class="small text-muted text-decoration-none">
+                    <i class="bi bi-box-arrow-up-right me-1"></i>Open video directly on YouTube
+                </a>
+            </div>
+            {% endif %}
+            <button type="submit" class="btn btn-danger btn-sm px-4 fw-semibold">Save Video Player</button>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

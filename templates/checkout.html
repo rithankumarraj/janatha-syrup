@@ -29,6 +29,25 @@
                         <h4 class="checkout-section-title">
                             <i class="bi bi-geo-alt me-2"></i>Delivery Details
                         </h4>
+                        {% if saved_addresses %}
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold text-muted">Choose Saved Address:</label>
+                            <div class="d-flex flex-wrap gap-2">
+                                {% for addr in saved_addresses %}
+                                <button type="button" class="btn btn-sm {% if addr.is_default %}btn-danger{% else %}btn-light border{% endif %} rounded-3"
+                                        onclick="applySavedAddress(this)"
+                                        data-name="{{ addr.full_name }}"
+                                        data-phone="{{ addr.phone }}"
+                                        data-address="{{ addr.address }}"
+                                        data-city="{{ addr.city }}"
+                                        data-state="{{ addr.state }}"
+                                        data-pincode="{{ addr.pincode }}">
+                                    <i class="bi bi-geo-alt-fill me-1"></i>{{ addr.label }} ({{ addr.pincode }})
+                                </button>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endif %}
                         <div class="row g-3">
                             <div class="col-12">
                                 <label class="form-label">Full Name *</label>
@@ -40,14 +59,18 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Phone *</label>
-                                {{ form.phone }}
+                                <div class="input-group">
+                                    <span class="input-group-text fw-semibold">+91</span>
+                                    {{ form.phone }}
+                                </div>
+                                {% if form.phone.errors %}<div class="text-danger small mt-1">{{ form.phone.errors.0 }}</div>{% endif %}
                             </div>
                             <div class="col-12">
                                 <label class="form-label">Delivery Address *</label>
                                 {{ form.address }}
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label">City *</label>
+                                <label class="form-label">District / City *</label>
                                 {{ form.city }}
                             </div>
                             <div class="col-md-4">
@@ -57,20 +80,8 @@
                             <div class="col-md-4">
                                 <label class="form-label">PIN Code *</label>
                                 {{ form.pincode }}
+                                {% if form.pincode.errors %}<div class="text-danger small mt-1">{{ form.pincode.errors.0 }}</div>{% endif %}
                             </div>
-                        </div>
-                    </div>
-
-                    <div class="checkout-card mt-4">
-                        <h4 class="checkout-section-title">
-                            <i class="bi bi-credit-card me-2"></i>Payment Method
-                        </h4>
-                        <div class="mb-3">
-                            {{ form.payment_method }}
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Order Notes (optional)</label>
-                            {{ form.notes }}
                         </div>
                     </div>
                 </div>
@@ -81,14 +92,15 @@
                         <h4 class="summary-title">Order Summary</h4>
                         <div class="checkout-items">
                             {% for item in cart_items %}
-                            <div class="checkout-item d-flex align-items-center gap-3 mb-3">
-                                <div class="checkout-item-image">
+                            <div class="checkout-item d-flex align-items-center gap-3 mb-3" data-product-id="{{ item.product.id }}">
+                                <div class="checkout-item-image" style="overflow: visible;">
                                     <img src="{{ item.product.image_url }}" alt="{{ item.product.name }}">
-                                    <span class="checkout-qty-badge">{{ item.quantity }}</span>
+                                    <span class="checkout-qty-badge" style="top: -7px; right: -7px; z-index: 5;">{{ item.quantity }}</span>
                                 </div>
                                 <div class="flex-grow-1">
                                     <h6 class="mb-0">{{ item.product.name }}</h6>
                                     <small class="text-muted">{{ item.product.get_size_display }}</small>
+                                    <div class="checkout-item-pin-warn text-danger small fw-semibold d-none mt-1"></div>
                                 </div>
                                 <span class="fw-bold">₹{{ item.subtotal|floatformat:2 }}</span>
                             </div>
@@ -100,16 +112,27 @@
                             <span>₹{{ total|floatformat:2 }}</span>
                         </div>
                         <div class="summary-row">
-                            <span>Shipping</span>
-                            <span>{% if shipping == 0 %}<span class="text-success">FREE</span>{% else %}₹{{ shipping }}{% endif %}</span>
+                            <span>Packing ({{ total_qty }} item{{ total_qty|pluralize }}) <small class="text-muted" id="packingSummaryLabel">{% if packing_summary %}({{ packing_summary|join:", " }}){% endif %}</small></span>
+                            <span id="summaryPacking">₹{{ packing_cost|floatformat:2 }}</span>
                         </div>
+                        <div class="summary-row">
+                            <span>Shipping <small class="text-muted" id="shippingZoneLabel"></small></span>
+                            <span id="summaryShipping">{% if shipping == 0 %}<span class="text-success">FREE</span>{% else %}₹{{ shipping|floatformat:2 }}{% endif %}</span>
+                        </div>
+                        <div id="checkoutPinStatus" class="small mt-2 d-none"></div>
+                        <div id="unavailableProductsAlert" class="alert alert-danger py-2 px-3 small mt-2 d-none"></div>
                         <hr>
                         <div class="summary-row summary-total">
                             <span>Total</span>
-                            <span>₹{{ grand_total|floatformat:2 }}</span>
+                            <span id="summaryTotal">₹{{ grand_total|floatformat:2 }}</span>
                         </div>
 
-                        <button type="submit" class="btn btn-primary-janatha btn-lg w-100 mt-4">
+                        <div class="mt-4">
+                            <label class="form-label small fw-semibold"><i class="bi bi-credit-card me-1 text-danger"></i>Payment Method</label>
+                            {{ form.payment_method }}
+                        </div>
+
+                        <button type="submit" id="placeOrderBtn" class="btn btn-primary-janatha btn-lg w-100 mt-3">
                             <i class="bi bi-lock-fill me-2"></i>Place Order — ₹{{ grand_total|floatformat:2 }}
                         </button>
 
@@ -126,4 +149,131 @@
     </div>
 </section>
 
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const pinInput = document.getElementById('id_pincode');
+    const phoneInput = document.getElementById('id_phone');
+    const cityInput = document.getElementById('id_city');
+    const stateInput = document.getElementById('id_state');
+    const statusBox = document.getElementById('checkoutPinStatus');
+    const subtotal = parseFloat('{{ total }}') || 0;
+    const totalQty = parseInt('{{ total_qty }}') || 1;
+
+    if (phoneInput) {
+        const normalizePhone = () => {
+            let d = phoneInput.value.replace(/\D/g, '');
+            if (d.startsWith('91') && d.length === 12) d = d.slice(2);
+            if (d.startsWith('0') && d.length === 11) d = d.slice(1);
+            phoneInput.value = d.slice(0, 10);
+        };
+        normalizePhone();
+        phoneInput.addEventListener('input', normalizePhone);
+    }
+
+    if (!pinInput) return;
+
+    function updateShippingByPincode() {
+        pinInput.value = pinInput.value.replace(/\D/g, '').slice(0, 6);
+        const pin = pinInput.value.trim();
+        if (pin.length !== 6) return;
+
+        fetch(`{% url 'check_pincode' %}?pincode=${encodeURIComponent(pin)}&qty=${totalQty}&check_cart=1`)
+            .then(r => r.json())
+            .then(data => {
+                statusBox.classList.remove('d-none', 'text-success', 'text-danger');
+                statusBox.textContent = data.message || '';
+                statusBox.classList.add(data.available ? 'text-success' : 'text-danger');
+
+                if (data.district && cityInput) {
+                    cityInput.value = data.district;
+                }
+                if (data.state && stateInput) {
+                    stateInput.value = data.state;
+                }
+
+                // Per-product PIN availability check
+                const unavail = data.unavailable_products || [];
+                const unavailIds = new Set(unavail.map(u => String(u.id)));
+                const alertBox = document.getElementById('unavailableProductsAlert');
+                const placeBtn = document.getElementById('placeOrderBtn');
+
+                document.querySelectorAll('.checkout-item').forEach(row => {
+                    const pid = row.dataset.productId;
+                    const warnEl = row.querySelector('.checkout-item-pin-warn');
+                    if (unavailIds.has(pid)) {
+                        const info = unavail.find(u => String(u.id) === pid);
+                        warnEl.innerHTML = `Not deliverable to ${pin} &middot; <a href="#" class="text-danger text-decoration-underline" onclick="removeUnavailableItem('${info.remove_url}'); return false;">Remove</a>`;
+                        warnEl.classList.remove('d-none');
+                    } else if (warnEl) {
+                        warnEl.classList.add('d-none');
+                        warnEl.innerHTML = '';
+                    }
+                });
+
+                if (unavail.length > 0) {
+                    alertBox.innerHTML = `<strong>Not deliverable to PIN ${pin}:</strong><ul class="mb-0 ps-3 mt-1">` +
+                        unavail.map(u => `<li class="d-flex justify-content-between align-items-center mb-1"><span>${u.name}</span><button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="removeUnavailableItem('${u.remove_url}')">Remove</button></li>`).join('') +
+                        `</ul>`;
+                    alertBox.classList.remove('d-none');
+                    if (placeBtn) placeBtn.disabled = true;
+                } else {
+                    alertBox.classList.add('d-none');
+                    alertBox.innerHTML = '';
+                    if (placeBtn) placeBtn.disabled = !data.available;
+                }
+
+                if (data.available) {
+                    const pack = parseFloat(data.packing_cost || 0);
+                    const ship = parseFloat(data.shipping_cost || 0);
+                    const grand = subtotal + pack + ship;
+
+                    document.getElementById('summaryPacking').textContent = '₹' + pack.toFixed(2);
+                    document.getElementById('summaryShipping').innerHTML = ship === 0 ? '<span class="text-success">FREE</span>' : '₹' + ship.toFixed(2);
+                    document.getElementById('shippingZoneLabel').textContent = data.state ? `(${data.state})` : '';
+                    document.getElementById('summaryTotal').textContent = '₹' + grand.toFixed(2);
+                    document.getElementById('placeOrderBtn').innerHTML = `<i class="bi bi-lock-fill me-2"></i>Place Order — ₹${grand.toFixed(2)}`;
+                }
+            });
+    }
+
+    pinInput.addEventListener('input', updateShippingByPincode);
+    pinInput.addEventListener('change', updateShippingByPincode);
+    if (pinInput.value.replace(/\D/g, '').length === 6) {
+        updateShippingByPincode();
+    }
+})();
+
+function removeUnavailableItem(removeUrl) {
+    const csrf = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+    fetch(removeUrl, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': csrf,
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    }).then(() => {
+        window.location.reload();
+    });
+}
+
+function applySavedAddress(btn) {
+    const d = btn.dataset;
+    const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+    setVal('id_full_name', d.name);
+    let ph = (d.phone || '').replace(/\D/g, '');
+    if (ph.startsWith('91') && ph.length === 12) ph = ph.slice(2);
+    if (ph.startsWith('0') && ph.length === 11) ph = ph.slice(1);
+    setVal('id_phone', ph.slice(0, 10));
+    setVal('id_address', d.address);
+    setVal('id_city', d.city);
+    setVal('id_state', d.state);
+    setVal('id_pincode', d.pincode);
+    const pinEl = document.getElementById('id_pincode');
+    if (pinEl) pinEl.dispatchEvent(new Event('change'));
+}
+
+</script>
 {% endblock %}

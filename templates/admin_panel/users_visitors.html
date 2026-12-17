@@ -1,0 +1,176 @@
+{% extends 'admin_panel/base_admin.html' %}
+{% block title %}Users & Visitors{% endblock %}
+{% block page_heading %}Users &amp; Website Visitors{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+    <div class="col-md-3 col-6">
+        <div class="stat-card">
+            <div class="text-muted small">Registered Users</div>
+            <div class="fs-4 fw-bold">{{ users|length }}</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="stat-card">
+            <div class="text-muted small">Total Page Visits</div>
+            <div class="fs-4 fw-bold text-primary">{{ total_visits }}</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="stat-card">
+            <div class="text-muted small">Today's Visits</div>
+            <div class="fs-4 fw-bold text-success">{{ today_visits }}</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="stat-card">
+            <div class="text-muted small">Unique Visitor IPs</div>
+            <div class="fs-4 fw-bold text-danger">{{ unique_ips }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- Registered Users -->
+    <div class="col-lg-7">
+        <div class="panel-card h-100">
+            <div class="panel-card-header">
+                <h6 class="mb-0 fw-bold">Registered Users</h6>
+            </div>
+            <div class="table-responsive d-none d-md-block">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>User</th>
+                            <th>Joined</th>
+                            <th>Orders</th>
+                            <th>Total Spent</th>
+                            <th>Role</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for u in users %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ u.username }}</div>
+                                <small class="text-muted">{{ u.email|default:"-" }}</small>
+                            </td>
+                            <td>{{ u.date_joined|date:"d M Y" }}</td>
+                            <td>{{ u.order_count }}</td>
+                            <td>&#8377;{{ u.total_spent|default:"0.00" }}</td>
+                            <td>
+                                {% if u.is_superuser %}<span class="status-pill status-cancelled"><span class="status-dot"></span>Superuser</span>
+                                {% elif u.is_staff %}<span class="status-pill status-processing"><span class="status-dot"></span>Staff</span>
+                                {% else %}<span class="status-pill status-delivered"><span class="status-dot"></span>Customer</span>{% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5" class="text-center text-muted py-4">No users found.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Mobile Cards: Users -->
+            <div class="mobile-card-list d-md-none">
+                {% for u in users %}
+                <div class="mobile-data-card">
+                    <div class="d-flex justify-content-between align-items-start mb-1">
+                        <div>
+                            <div class="fw-bold small">{{ u.username }}</div>
+                            <small class="text-muted">{{ u.email|default:"-" }}</small>
+                        </div>
+                        {% if u.is_superuser %}<span class="status-pill status-cancelled" style="font-size:0.68rem;"><span class="status-dot"></span>Superuser</span>
+                        {% elif u.is_staff %}<span class="status-pill status-processing" style="font-size:0.68rem;"><span class="status-dot"></span>Staff</span>
+                        {% else %}<span class="status-pill status-delivered" style="font-size:0.68rem;"><span class="status-dot"></span>Customer</span>{% endif %}
+                    </div>
+                    <div class="d-flex justify-content-between small text-muted pt-2 border-top" style="border-color:#f3f4f6 !important;">
+                        <span>Joined: {{ u.date_joined|date:"d M Y" }}</span>
+                        <span>Orders: <strong>{{ u.order_count }}</strong></span>
+                        <span>Spent: <strong>&#8377;{{ u.total_spent|default:"0.00" }}</strong></span>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="text-center text-muted py-3 small">No users found.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Visited Pages -->
+    <div class="col-lg-5">
+        <div class="panel-card h-100">
+            <div class="panel-card-header">
+                <h6 class="mb-0 fw-bold">Most Visited Pages</h6>
+            </div>
+            <ul class="list-group list-group-flush small">
+                {% for pg in top_pages %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <span class="text-truncate" style="max-width: 260px;"><code>{{ pg.path }}</code></span>
+                    <span class="badge bg-dark rounded-pill">{{ pg.hits }} visits</span>
+                </li>
+                {% empty %}
+                <li class="list-group-item text-center text-muted py-4">No visitor logs recorded yet.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Visitor Logs -->
+<div class="panel-card">
+    <div class="panel-card-header">
+        <h6 class="mb-0 fw-bold">Daily Website Visitors (1 Entry per Wi-Fi IP / Day)</h6>
+    </div>
+    <div class="table-responsive d-none d-md-block">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>Date &amp; Last Seen</th>
+                    <th>Wi-Fi / IP Address</th>
+                    <th>Last Page Visited</th>
+                    <th>Views Today</th>
+                    <th>User</th>
+                    <th>Device / Browser</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for v in visitors %}
+                <tr>
+                    <td class="text-nowrap">{{ v.visit_date|date:"d M Y" }} <small class="text-muted">{{ v.visited_at|date:"H:i" }}</small></td>
+                    <td><code>{{ v.ip_address|default:"-" }}</code></td>
+                    <td><code>{{ v.path }}</code></td>
+                    <td><span class="status-pill status-processing">{{ v.view_count }} view{{ v.view_count|pluralize }}</span></td>
+                    <td>{{ v.user.username|default:"Guest" }}</td>
+                    <td class="text-muted">{{ v.device|default:"-" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No visits logged yet. Browse the storefront to see live visitor data.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Mobile Cards: Visitors -->
+    <div class="mobile-card-list d-md-none">
+        {% for v in visitors %}
+        <div class="mobile-data-card">
+            <div class="d-flex justify-content-between align-items-start mb-1">
+                <code>{{ v.ip_address|default:"-" }}</code>
+                <span class="status-pill status-processing" style="font-size:0.68rem;">{{ v.view_count }} view{{ v.view_count|pluralize }}</span>
+            </div>
+            <div class="d-flex justify-content-between small text-muted mb-1">
+                <span>Last: <code>{{ v.path }}</code></span>
+                <span>{{ v.visit_date|date:"d M Y" }} &middot; {{ v.visited_at|date:"H:i" }}</span>
+            </div>
+            <div class="d-flex justify-content-between small text-muted">
+                <span>User: <strong>{{ v.user.username|default:"Guest" }}</strong></span>
+                <span>{{ v.device|default:"-" }}</span>
+            </div>
+        </div>
+        {% empty %}
+        <div class="text-center text-muted py-3 small">No visits logged yet.</div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

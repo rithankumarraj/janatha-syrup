@@ -1,0 +1,246 @@
+{% extends 'admin_panel/base_admin.html' %}
+{% block title %}Recipes{% endblock %}
+{% block page_heading %}Recipes &amp; Blog Management{% endblock %}
+
+{% block content %}
+<div class="panel-card">
+    <div class="panel-card-header flex-wrap gap-2">
+        <div>
+            <h6 class="mb-0 fw-bold"><i class="bi bi-journal-richtext me-2 text-danger"></i>All Recipes ({{ recipes|length }})</h6>
+            <small class="text-muted">Create blog-style recipes with photos, instructions, and linked Janatha Syrup products.</small>
+        </div>
+        <button type="button" class="btn btn-sm btn-danger px-3 fw-semibold" onclick="openAddRecipeModal()">
+            <i class="bi bi-plus-lg me-1"></i>Add Recipe
+        </button>
+    </div>
+
+    <div class="table-responsive d-none d-md-block">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead>
+                <tr>
+                    <th>Recipe</th>
+                    <th>Products Used</th>
+                    <th>Status</th>
+                    <th>Created</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rec in recipes %}
+                <tr>
+                    <td>
+                        <div class="d-flex align-items-center gap-3">
+                            {% if rec.image %}
+                            <img src="{{ rec.image.url }}" alt="{{ rec.title }}" width="52" height="44" class="rounded-3 object-fit-cover border">
+                            {% else %}
+                            <div class="rounded-3 border bg-light d-flex align-items-center justify-content-center text-muted" style="width:52px;height:44px;"><i class="bi bi-image"></i></div>
+                            {% endif %}
+                            <div>
+                                <div class="fw-semibold">{{ rec.title }}</div>
+                                <small class="text-muted">{{ rec.description|truncatechars:65 }}</small>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        {% for p in rec.products_used.all %}
+                        <span class="badge bg-light text-danger border mb-1">{{ p.name }}</span>
+                        {% empty %}
+                        <span class="text-muted">-</span>
+                        {% endfor %}
+                    </td>
+                    <td>
+                        {% if rec.is_published %}
+                        <span class="status-pill status-delivered"><span class="status-dot"></span>Published</span>
+                        {% else %}
+                        <span class="status-pill status-pending"><span class="status-dot"></span>Draft</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-muted">{{ rec.created_at|date:"d M Y" }}</td>
+                    <td class="text-end text-nowrap">
+                        <a href="{% url 'recipe_detail' rec.slug %}" target="_blank" class="btn btn-sm btn-light border rounded-3 me-1" title="View on Storefront">
+                            <i class="bi bi-box-arrow-up-right"></i>
+                        </a>
+                        <button type="button"
+                                class="btn btn-sm btn-light border rounded-3 me-1"
+                                onclick="openEditRecipeModal(this)"
+                                data-id="{{ rec.id }}"
+                                data-title="{{ rec.title }}"
+                                data-description="{{ rec.description }}"
+                                data-published="{{ rec.is_published|yesno:'true,false' }}"
+                                data-prod-ids="{% for p in rec.products_used.all %}{{ p.id }}{% if not forloop.last %},{% endif %}{% endfor %}">
+                            <i class="bi bi-pencil"></i> Edit
+                        </button>
+                        <form method="POST" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="toggle">
+                            <input type="hidden" name="recipe_id" value="{{ rec.id }}">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary rounded-3">
+                                {% if rec.is_published %}Unpublish{% else %}Publish{% endif %}
+                            </button>
+                        </form>
+                        <form method="POST" class="d-inline" onsubmit="return confirm('Delete recipe {{ rec.title }}?');">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="delete">
+                            <input type="hidden" name="recipe_id" value="{{ rec.id }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-3"><i class="bi bi-trash"></i></button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-5">No recipes yet. Click <strong>+ Add Recipe</strong> to create your first recipe blog post.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Mobile Cards -->
+    <div class="mobile-card-list d-md-none">
+        {% for rec in recipes %}
+        <div class="mobile-data-card">
+            <div class="d-flex align-items-start gap-3 mb-2">
+                {% if rec.image %}
+                <img src="{{ rec.image.url }}" alt="{{ rec.title }}" width="52" height="52" class="rounded-3 object-fit-cover border flex-shrink-0">
+                {% endif %}
+                <div class="flex-grow-1 min-width-0">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div class="fw-bold small">{{ rec.title }}</div>
+                        {% if rec.is_published %}
+                        <span class="status-pill status-delivered" style="font-size:0.68rem;"><span class="status-dot"></span>Published</span>
+                        {% else %}
+                        <span class="status-pill status-pending" style="font-size:0.68rem;"><span class="status-dot"></span>Draft</span>
+                        {% endif %}
+                    </div>
+                    <small class="text-muted">{{ rec.description|truncatechars:70 }}</small>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-1 mb-2">
+                {% for p in rec.products_used.all %}
+                <span class="badge bg-light text-danger border">{{ p.name }}</span>
+                {% endfor %}
+            </div>
+            <div class="d-flex gap-2 justify-content-end pt-2 border-top" style="border-color:#f3f4f6 !important;">
+                <button type="button"
+                        class="btn btn-sm btn-light border rounded-3"
+                        onclick="openEditRecipeModal(this)"
+                        data-id="{{ rec.id }}"
+                        data-title="{{ rec.title }}"
+                        data-description="{{ rec.description }}"
+                        data-published="{{ rec.is_published|yesno:'true,false' }}"
+                        data-prod-ids="{% for p in rec.products_used.all %}{{ p.id }}{% if not forloop.last %},{% endif %}{% endfor %}">
+                    <i class="bi bi-pencil"></i> Edit
+                </button>
+                <form method="POST" class="d-inline" onsubmit="return confirm('Delete recipe?');">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="delete">
+                    <input type="hidden" name="recipe_id" value="{{ rec.id }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-3"><i class="bi bi-trash"></i></button>
+                </form>
+            </div>
+        </div>
+        {% empty %}
+        <div class="text-center text-muted py-4 small">No recipes yet.</div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Separate JS Modal: Add / Edit Recipe -->
+<div class="modal fade" id="recipeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 rounded-4 shadow-lg">
+            <div class="modal-header border-bottom px-4 py-3">
+                <h6 class="modal-title fw-bold" id="recipeModalTitle">Add New Recipe</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" enctype="multipart/form-data" class="d-flex flex-column overflow-hidden" style="min-height: 0;">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="save">
+                <input type="hidden" name="recipe_id" id="recipeId" value="">
+                <div class="modal-body p-4" style="overflow-y: auto; max-height: calc(100vh - 190px);">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Recipe Name *</label>
+                        <input type="text" name="title" id="recipeTitle" class="form-control" placeholder="e.g., Refreshing Nannari Lemon Cooler" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Recipe Photo <span id="recipeImgHint" class="text-muted fw-normal"></span></label>
+                        <input type="file" name="image" id="recipeImage" accept="image/*" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Description &amp; Preparation Steps *</label>
+                        <textarea name="description" id="recipeDescription" rows="5" class="form-control" placeholder="Write ingredients, steps, and serving tips..." required></textarea>
+                    </div>
+                    <div class="p-3 rounded-3 border bg-light mb-3">
+                        <label class="form-label small fw-bold text-danger mb-2"><i class="bi bi-cup-straw me-1"></i>Products Used in This Recipe</label>
+                        <input type="text" id="recipeProdSearch" class="form-control form-control-sm mb-2" placeholder="Search products..." oninput="filterRecipeProducts()">
+                        <div class="bg-white rounded-3 border p-2" style="max-height: 170px; overflow-y: auto;">
+                            {% for prod in all_products %}
+                            <div class="form-check recipe-prod-item" data-name="{{ prod.name|lower }}">
+                                <input class="form-check-input recipe-prod-cb" type="checkbox" name="products_used" value="{{ prod.id }}" id="recProd{{ prod.id }}">
+                                <label class="form-check-label small" for="recProd{{ prod.id }}">
+                                    {{ prod.name }} <span class="text-muted">({{ prod.category.name }} &middot; &#8377;{{ prod.effective_price }})</span>
+                                </label>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="is_published" id="recipePublished" checked>
+                        <label class="form-check-label small fw-medium" for="recipePublished">Publish on Recipes Page</label>
+                    </div>
+                </div>
+                <div class="modal-footer border-top px-4 py-3">
+                    <button type="button" class="btn btn-light btn-sm rounded-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger btn-sm px-4 fw-semibold" id="recipeModalSubmit">Save Recipe</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let recipeModal;
+document.addEventListener('DOMContentLoaded', () => {
+    recipeModal = new bootstrap.Modal(document.getElementById('recipeModal'));
+});
+
+function filterRecipeProducts() {
+    const q = (document.getElementById('recipeProdSearch').value || '').toLowerCase().trim();
+    document.querySelectorAll('.recipe-prod-item').forEach(el => {
+        el.classList.toggle('d-none', q && !el.dataset.name.includes(q));
+    });
+}
+
+function openAddRecipeModal() {
+    document.getElementById('recipeModalTitle').textContent = 'Add New Recipe';
+    document.getElementById('recipeModalSubmit').textContent = 'Save Recipe';
+    document.getElementById('recipeId').value = '';
+    document.getElementById('recipeTitle').value = '';
+    document.getElementById('recipeDescription').value = '';
+    document.getElementById('recipePublished').checked = true;
+    document.getElementById('recipeImage').required = false;
+    document.getElementById('recipeImgHint').textContent = '(optional)';
+    document.querySelectorAll('.recipe-prod-cb').forEach(cb => cb.checked = false);
+    document.getElementById('recipeProdSearch').value = '';
+    filterRecipeProducts();
+    recipeModal.show();
+}
+
+function openEditRecipeModal(btn) {
+    const d = btn.dataset;
+    document.getElementById('recipeModalTitle').textContent = 'Edit Recipe: ' + d.title;
+    document.getElementById('recipeModalSubmit').textContent = 'Save Changes';
+    document.getElementById('recipeId').value = d.id;
+    document.getElementById('recipeTitle').value = d.title;
+    document.getElementById('recipeDescription').value = d.description;
+    document.getElementById('recipePublished').checked = (d.published === 'true');
+    document.getElementById('recipeImage').required = false;
+    document.getElementById('recipeImgHint').textContent = '(leave blank to keep current photo)';
+    const ids = new Set((d.prodIds || '').split(',').filter(Boolean));
+    document.querySelectorAll('.recipe-prod-cb').forEach(cb => cb.checked = ids.has(cb.value));
+    document.getElementById('recipeProdSearch').value = '';
+    filterRecipeProducts();
+    recipeModal.show();
+}
+</script>
+{% endblock %}

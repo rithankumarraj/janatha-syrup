@@ -29,17 +29,41 @@
     <!-- ═══════════════════════════════════════════════════════════════
          TOP BAR
          ═══════════════════════════════════════════════════════════════ -->
-    <div class="top-bar">
+    {% if not site_settings or site_settings.announcement_active %}
+    <div class="top-bar" style="background: {{ site_settings.announcement_bg_color|default:'#D41920' }};">
         <div class="container d-flex justify-content-between align-items-center">
             <div class="top-bar-left">
-                <span><i class="bi bi-telephone-fill me-1"></i> +91 9566611866</span>
-                <span class="ms-3 d-none d-md-inline"><i class="bi bi-envelope-fill me-1"></i> info@janatasyrup.com</span>
+                <span><i class="bi bi-telephone-fill me-1"></i> {{ site_settings.contact_phone|default:"+91 9566611866" }}</span>
+                <span class="ms-3 d-none d-md-inline"><i class="bi bi-envelope-fill me-1"></i> {{ site_settings.contact_email|default:"info@janatasyrup.com" }}</span>
             </div>
             <div class="top-bar-right">
-                <span><i class="bi bi-truck me-1"></i> Free shipping on orders above ₹500</span>
+                <div id="topAnnouncementRotator" class="d-inline-flex align-items-center">
+                    <i class="bi bi-megaphone-fill me-2"></i>
+                    {% if site_settings and site_settings.announcement_lines %}
+                        {% for line in site_settings.announcement_lines %}
+                        <span class="top-announcement-item {% if not forloop.first %}d-none{% endif %}">{{ line }}</span>
+                        {% endfor %}
+                    {% else %}
+                        <span class="top-announcement-item">Free shipping on orders above ₹500</span>
+                    {% endif %}
+                </div>
             </div>
         </div>
     </div>
+    <script>
+        (function () {
+            const items = document.querySelectorAll('#topAnnouncementRotator .top-announcement-item');
+            if (items.length > 1) {
+                let idx = 0;
+                setInterval(() => {
+                    items[idx].classList.add('d-none');
+                    idx = (idx + 1) % items.length;
+                    items[idx].classList.remove('d-none');
+                }, 3500);
+            }
+        })();
+    </script>
+    {% endif %}
 
     <!-- ═══════════════════════════════════════════════════════════════
          NAVBAR
@@ -63,6 +87,9 @@
                         <a class="nav-link {% if request.resolver_match.url_name == 'shop' %}active{% endif %}" href="{% url 'shop' %}">Shop</a>
                     </li>
                     <li class="nav-item">
+                        <a class="nav-link {% if 'recipe' in request.resolver_match.url_name|default:'' %}active{% endif %}" href="{% url 'recipes' %}">Recipes</a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link {% if request.resolver_match.url_name == 'about' %}active{% endif %}" href="{% url 'about' %}">About</a>
                     </li>
                     <li class="nav-item">
@@ -71,6 +98,12 @@
                 </ul>
 
                 <div class="navbar-actions d-flex align-items-center gap-3">
+                    <!-- Wishlist -->
+                    <a href="{% url 'wishlist' %}" class="btn btn-cart position-relative" id="wishlistBtn" title="Wishlist">
+                        <i class="bi bi-heart-fill"></i>
+                        <span class="cart-badge" id="wishlistBadge">{{ wishlist_count }}</span>
+                    </a>
+
                     <!-- Cart -->
                     <a href="{% url 'cart' %}" class="btn btn-cart position-relative" id="cartBtn">
                         <i class="bi bi-bag-fill"></i>
@@ -85,9 +118,9 @@
                             <span class="d-none d-md-inline ms-1">{{ user.first_name|default:user.username }}</span>
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end">
-                            <li><a class="dropdown-item" href="{% url 'profile' %}"><i class="bi bi-person me-2"></i>My Profile</a></li>
+                            <li><a class="dropdown-item" href="{% url 'profile' %}"><i class="bi bi-bag-check me-2"></i>My Orders</a></li>
                             {% if user.is_staff %}
-                            <li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-gear me-2"></i>Admin Panel</a></li>
+                            <li><a class="dropdown-item" href="{% url 'admin_dashboard' %}"><i class="bi bi-gear me-2"></i>Admin Panel</a></li>
                             {% endif %}
                             <li><hr class="dropdown-divider"></li>
                             <li><a class="dropdown-item" href="{% url 'logout' %}"><i class="bi bi-box-arrow-right me-2"></i>Logout</a></li>
@@ -212,6 +245,28 @@
 
     <!-- Custom JS -->
     <script src="{% static 'js/main.js' %}"></script>
+    <script>
+    document.addEventListener('submit', function (e) {
+        const form = e.target.closest('.wishlist-toggle-form');
+        if (!form) return;
+        e.preventDefault();
+        fetch(form.action, {
+            method: 'POST',
+            body: new FormData(form),
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (!data.success) return;
+            const btn = form.querySelector('.btn-wishlist-icon');
+            const icon = btn.querySelector('i');
+            btn.classList.toggle('active', data.in_wishlist);
+            icon.className = data.in_wishlist ? 'bi bi-heart-fill' : 'bi bi-heart';
+            const badge = document.getElementById('wishlistBadge');
+            if (badge) badge.textContent = data.wishlist_count;
+        });
+    });
+    </script>
 
     {% block extra_js %}{% endblock %}
 </body>

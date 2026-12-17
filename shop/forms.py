@@ -103,14 +103,42 @@ class CheckoutForm(forms.ModelForm):
         widgets = {
             'full_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Full Name'}),
             'email': forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'Email Address'}),
-            'phone': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Phone Number'}),
+            'phone': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': '10-digit mobile number',
+                'maxlength': '10',
+                'pattern': r'\d{10}',
+                'inputmode': 'numeric',
+            }),
             'address': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Delivery Address'}),
-            'city': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'City'}),
-            'state': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'State'}),
-            'pincode': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'PIN Code'}),
+            'city': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'District / City (auto-filled)'}),
+            'state': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'State (auto-filled)'}),
+            'pincode': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': '6-digit PIN Code',
+                'maxlength': '6',
+                'pattern': r'\d{6}',
+                'inputmode': 'numeric',
+            }),
             'payment_method': forms.Select(attrs={'class': 'form-select'}),
             'notes': forms.Textarea(attrs={'class': 'form-control', 'rows': 2, 'placeholder': 'Order notes (optional)'}),
         }
+
+    def clean_phone(self):
+        raw = ''.join(ch for ch in (self.cleaned_data.get('phone') or '') if ch.isdigit())
+        if raw.startswith('91') and len(raw) == 12:
+            raw = raw[2:]
+        if raw.startswith('0') and len(raw) == 11:
+            raw = raw[1:]
+        if len(raw) != 10:
+            raise forms.ValidationError('Please enter a valid 10-digit mobile number.')
+        return f'+91{raw}'
+
+    def clean_pincode(self):
+        raw = ''.join(ch for ch in (self.cleaned_data.get('pincode') or '') if ch.isdigit())
+        if len(raw) != 6:
+            raise forms.ValidationError('Please enter a valid 6-digit PIN code.')
+        return raw
 
 
 class NewsletterForm(forms.Form):

@@ -1,0 +1,228 @@
+<!-- Reusable JS Modal: Edit Deliverable PIN Codes for a Product -->
+<div class="modal fade" id="productPincodeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 rounded-4 shadow-lg">
+            <div class="modal-header border-bottom px-4 py-3">
+                <div>
+                    <h6 class="modal-title fw-bold mb-0" id="pinModalProductTitle">Deliverable PIN Codes</h6>
+                    <small class="text-muted">Only the PIN codes listed below are deliverable for this product (0 PINs = not deliverable).</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" id="productPincodeForm" class="d-flex flex-column overflow-hidden" style="min-height: 0;">
+                {% csrf_token %}
+                <div class="modal-body p-4" style="overflow-y: auto; max-height: calc(100vh - 200px);">
+                    <!-- Serviceable PINs Pill Box -->
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="small fw-bold text-uppercase text-muted">Serviceable PIN Codes</span>
+                            <span class="badge rounded-pill" style="background:#fef2f2;color:#D41920;" id="pinCountBadge">0 PINs</span>
+                        </div>
+                        <input type="text" id="pinFilterInput" class="form-control form-control-sm" style="width: 180px;" placeholder="Search PINs..." oninput="renderPinPills()">
+                    </div>
+
+                    <div id="pinPillsContainer" class="p-3 rounded-3 border bg-light mb-2 d-flex flex-wrap gap-2" style="min-height: 64px; max-height: 170px; overflow-y: auto;"></div>
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+                        <small class="text-muted">Click &times; on any PIN pill above to remove it immediately.</small>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-sm btn-light border rounded-3" onclick="copyAllPins()"><i class="bi bi-clipboard me-1"></i>Copy All</button>
+                            <button type="button" class="btn btn-sm btn-outline-danger rounded-3" onclick="clearAllPins()">Clear All</button>
+                        </div>
+                    </div>
+
+                    <!-- Select by State & District -->
+                    <div class="p-3 rounded-4 border bg-white mb-4">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-1 mb-2">
+                            <span class="small fw-bold text-danger"><i class="bi bi-geo-alt-fill me-1"></i>SELECT BY STATE &amp; DISTRICT</span>
+                            <small class="text-muted">Choose State &amp; District to populate PIN codes</small>
+                        </div>
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold mb-1">State / UT</label>
+                                <select id="modalStateSelect" class="form-select form-select-sm" onchange="loadModalDistricts()">
+                                    <option value="">Select State</option>
+                                    {% for s in states %}
+                                    <option value="{{ s }}">{{ s }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold mb-1">District</label>
+                                <select id="modalDistrictSelect" class="form-select form-select-sm">
+                                    <option value="">All Districts</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <button type="button" class="btn btn-sm btn-dark w-100 fw-semibold rounded-3" onclick="fetchDistrictPins()">Fetch District PINs</button>
+                            </div>
+                        </div>
+
+                        <div id="districtPinsResult" class="mt-3 d-none">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                <small class="fw-semibold text-primary" id="districtPinsHeading"></small>
+                                <div class="d-flex gap-2">
+                                    <button type="button" class="btn btn-sm btn-light border py-0 px-2" onclick="addAllFetchedPins()">+ Add All District PINs</button>
+                                    <button type="button" class="btn btn-sm btn-light border py-0 px-2" onclick="document.getElementById('districtPinsResult').classList.add('d-none')">Close</button>
+                                </div>
+                            </div>
+                            <div id="districtPinsGrid" class="d-flex flex-wrap gap-1" style="max-height: 140px; overflow-y: auto;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Text / Paste Area -->
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="small fw-bold text-uppercase text-muted">Edit PIN Codes (Text / Paste 200+ PINs)</span>
+                        <button type="button" class="btn btn-sm btn-light border py-0 px-2" onclick="sortAndCleanPins()">Sort &amp; Clean Duplicates</button>
+                    </div>
+                    <textarea name="available_pincodes" id="pinTextarea" rows="3" class="form-control form-control-sm font-monospace" placeholder="600001, 625001, 641001..." oninput="syncPinsFromTextarea()"></textarea>
+                </div>
+                <div class="modal-footer border-top px-4 py-3">
+                    <button type="button" class="btn btn-light btn-sm rounded-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger btn-sm px-4 fw-semibold">Save Deliverable PINs</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+let productPincodeModal;
+let currentPinSet = new Set();
+let fetchedDistrictPins = [];
+
+document.addEventListener('DOMContentLoaded', () => {
+    const el = document.getElementById('productPincodeModal');
+    if (el) productPincodeModal = new bootstrap.Modal(el);
+});
+
+function openProductPincodeModal(btn) {
+    const d = btn.dataset;
+    document.getElementById('pinModalProductTitle').textContent = 'Deliverable PINs — ' + d.name;
+    document.getElementById('productPincodeForm').action = `/admin/products/${d.id}/pincodes/`;
+    document.getElementById('pinFilterInput').value = '';
+    document.getElementById('districtPinsResult').classList.add('d-none');
+
+    const matches = (d.pincodes || '').match(/\b\d{6}\b/g) || [];
+    currentPinSet = new Set(matches);
+    syncTextareaFromSet();
+    renderPinPills();
+    productPincodeModal.show();
+}
+
+function syncTextareaFromSet() {
+    const sorted = Array.from(currentPinSet).sort();
+    document.getElementById('pinTextarea').value = sorted.join(', ');
+    document.getElementById('pinCountBadge').textContent = sorted.length + ' PINs';
+}
+
+function syncPinsFromTextarea() {
+    const raw = document.getElementById('pinTextarea').value;
+    const matches = raw.match(/\b\d{6}\b/g) || [];
+    currentPinSet = new Set(matches);
+    document.getElementById('pinCountBadge').textContent = currentPinSet.size + ' PINs';
+    renderPinPills();
+    renderDistrictGrid();
+}
+
+function sortAndCleanPins() {
+    syncPinsFromTextarea();
+    syncTextareaFromSet();
+    renderPinPills();
+}
+
+function renderPinPills() {
+    const container = document.getElementById('pinPillsContainer');
+    const filter = (document.getElementById('pinFilterInput').value || '').trim();
+    const sorted = Array.from(currentPinSet).sort().filter(p => !filter || p.includes(filter));
+
+    if (sorted.length === 0) {
+        container.innerHTML = `<span class="text-muted small">${currentPinSet.size === 0 ? 'No deliverable PIN codes added (0 PINs — not deliverable).' : 'No PINs match your filter.'}</span>`;
+        return;
+    }
+
+    container.innerHTML = sorted.map(pin =>
+        `<span class="badge bg-white text-dark border px-2 py-1 d-inline-flex align-items-center gap-1" style="font-size:0.78rem;">
+            <code>${pin}</code>
+            <button type="button" class="btn-close" style="font-size:0.55rem;" onclick="removePin('${pin}')"></button>
+        </span>`
+    ).join('');
+}
+
+function removePin(pin) {
+    currentPinSet.delete(pin);
+    syncTextareaFromSet();
+    renderPinPills();
+    renderDistrictGrid();
+}
+
+function clearAllPins() {
+    currentPinSet.clear();
+    syncTextareaFromSet();
+    renderPinPills();
+    renderDistrictGrid();
+}
+
+function copyAllPins() {
+    const val = document.getElementById('pinTextarea').value;
+    if (navigator.clipboard && val) navigator.clipboard.writeText(val);
+}
+
+function loadModalDistricts() {
+    const state = document.getElementById('modalStateSelect').value;
+    const distSel = document.getElementById('modalDistrictSelect');
+    distSel.innerHTML = '<option value="">All Districts</option>';
+    if (!state) return;
+    fetch(`{% url 'admin_district_pincodes' %}?state=${encodeURIComponent(state)}`)
+        .then(r => r.json())
+        .then(data => {
+            (data.districts || []).forEach(d => {
+                const opt = document.createElement('option');
+                opt.value = d;
+                opt.textContent = d;
+                distSel.appendChild(opt);
+            });
+        });
+}
+
+function fetchDistrictPins() {
+    const state = document.getElementById('modalStateSelect').value;
+    const district = document.getElementById('modalDistrictSelect').value;
+    if (!state && !district) return;
+    fetch(`{% url 'admin_district_pincodes' %}?state=${encodeURIComponent(state)}&district=${encodeURIComponent(district)}`)
+        .then(r => r.json())
+        .then(data => {
+            fetchedDistrictPins = data.pincodes || [];
+            document.getElementById('districtPinsHeading').textContent =
+                `${fetchedDistrictPins.length} PIN code(s) found in ${district ? district + ', ' : ''}${state || 'India'} (Click any PIN to toggle)`;
+            document.getElementById('districtPinsResult').classList.remove('d-none');
+            renderDistrictGrid();
+        });
+}
+
+function renderDistrictGrid() {
+    const grid = document.getElementById('districtPinsGrid');
+    if (!grid || !fetchedDistrictPins.length) return;
+    grid.innerHTML = fetchedDistrictPins.map(pin => {
+        const active = currentPinSet.has(pin);
+        return `<button type="button" onclick="toggleFetchedPin('${pin}')" class="btn btn-sm ${active ? 'btn-danger' : 'btn-light border'} py-0 px-2" style="font-size:0.75rem;">
+            ${active ? '&#10003;' : '+'} ${pin}
+        </button>`;
+    }).join('');
+}
+
+function toggleFetchedPin(pin) {
+    if (currentPinSet.has(pin)) currentPinSet.delete(pin);
+    else currentPinSet.add(pin);
+    syncTextareaFromSet();
+    renderPinPills();
+    renderDistrictGrid();
+}
+
+function addAllFetchedPins() {
+    fetchedDistrictPins.forEach(p => currentPinSet.add(p));
+    syncTextareaFromSet();
+    renderPinPills();
+    renderDistrictGrid();
+}
+</script>

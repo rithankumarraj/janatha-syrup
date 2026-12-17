@@ -1,0 +1,259 @@
+{% extends 'admin_panel/base_admin.html' %}
+{% block title %}Shipping & India Post Directory{% endblock %}
+{% block page_heading %}Shipping &amp; India Post Pincode Directory{% endblock %}
+
+{% block content %}
+<!-- Stats & Import CSV -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="text-muted small fw-medium">Directory Pincodes Loaded</div>
+            <div class="fs-3 fw-bold mt-1">{{ total_records }}</div>
+            <small class="text-success">{{ available_records }} deliverable</small>
+        </div>
+    </div>
+    <div class="col-md-8">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+                <div>
+                    <div class="fw-bold small"><i class="bi bi-database-up me-1 text-danger"></i>Import Official India Post CSV (data.gov.in)</div>
+                    <small class="text-muted">Upload the free PIN code directory CSV from data.gov.in to load all Indian states, districts &amp; post offices.</small>
+                </div>
+            </div>
+            <form method="POST" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-center">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="import_csv">
+                <input type="file" name="csv_file" accept=".csv" class="form-control form-control-sm" style="max-width: 320px;" required>
+                <button type="submit" class="btn btn-sm btn-danger px-3 fw-semibold">Import CSV</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Bulk Set Availability & Shipping by State / District -->
+<div class="panel-card mb-4">
+    <div class="panel-card-header flex-wrap gap-2">
+        <div>
+            <h6 class="mb-0 fw-bold"><i class="bi bi-sliders me-2 text-danger"></i>Set Delivery Availability &amp; Shipping Charge by State / District</h6>
+            <small class="text-muted">Select a State (and optionally a District) to bulk-update delivery availability and shipping cost.</small>
+        </div>
+    </div>
+    <div class="p-3">
+        <form method="POST" class="row g-2 align-items-end">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="bulk_state_district">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">State</label>
+                <select name="target_state" class="form-select form-select-sm" onchange="window.location.href='?state=' + encodeURIComponent(this.value)">
+                    <option value="">All States</option>
+                    {% for s in states %}
+                    <option value="{{ s }}" {% if selected_state == s %}selected{% endif %}>{{ s }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">District (Optional)</label>
+                <select name="target_district" class="form-select form-select-sm">
+                    <option value="">All Districts</option>
+                    {% for d in districts %}
+                    <option value="{{ d }}" {% if selected_district == d %}selected{% endif %}>{{ d }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold mb-1">Availability</label>
+                <select name="is_available" class="form-select form-select-sm">
+                    <option value="1">Available</option>
+                    <option value="0">Unavailable</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold mb-1">Shipping (&#8377;)</label>
+                <input type="number" step="0.01" name="shipping_cost" value="40" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1">Est. Days</label>
+                <input type="text" name="estimated_days" value="2-4 business days" class="form-control form-control-sm">
+            </div>
+            <div class="col-12 d-flex justify-content-end mt-2">
+                <button type="submit" class="btn btn-sm btn-danger px-4 fw-semibold">Apply to State / District</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Products Deliverable PIN Codes -->
+<div class="panel-card mb-4">
+    <div class="panel-card-header flex-wrap gap-2">
+        <div>
+            <h6 class="mb-0 fw-bold"><i class="bi bi-box-seam me-2 text-danger"></i>Products Deliverable PIN Codes</h6>
+            <small class="text-muted">Assign deliverable PIN codes per product (by State &amp; District or paste) or leave Nationwide.</small>
+        </div>
+    </div>
+    <div class="table-responsive d-none d-md-block">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>Category</th>
+                    <th>Delivery Scope</th>
+                    <th class="text-end">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in products %}
+                <tr>
+                    <td class="fw-semibold">{{ p.name }}</td>
+                    <td class="text-muted">{{ p.category.name }}</td>
+                    <td>
+                        {% if p.pincode_list %}
+                        <span class="status-pill status-processing"><span class="status-dot"></span>{{ p.pincode_list|length }} PINs</span>
+                        {% else %}
+                        <span class="status-pill status-cancelled"><span class="status-dot"></span>0 PINs (Not Deliverable)</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <button type="button" class="btn btn-sm btn-danger px-3"
+                                onclick="openProductPincodeModal(this)"
+                                data-id="{{ p.id }}"
+                                data-name="{{ p.name }}"
+                                data-pincodes="{{ p.available_pincodes }}">
+                            <i class="bi bi-geo-alt me-1"></i>Edit PINs
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="mobile-card-list d-md-none">
+        {% for p in products %}
+        <div class="mobile-data-card">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="fw-bold small">{{ p.name }}</div>
+                    {% if p.pincode_list %}
+                    <small class="text-primary fw-semibold">{{ p.pincode_list|length }} PINs configured</small>
+                    {% else %}
+                    <small class="text-danger fw-semibold">0 PINs (Not Deliverable)</small>
+                    {% endif %}
+                </div>
+                <button type="button" class="btn btn-sm btn-danger px-3"
+                        onclick="openProductPincodeModal(this)"
+                        data-id="{{ p.id }}"
+                        data-name="{{ p.name }}"
+                        data-pincodes="{{ p.available_pincodes }}">
+                    Edit PINs
+                </button>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Query Directory Table -->
+<div class="panel-card">
+    <div class="panel-card-header flex-wrap gap-2">
+        <h6 class="mb-0 fw-bold">Deliverable Addresses</h6>
+        <form method="GET" class="d-flex flex-wrap gap-2">
+            <select name="state" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                <option value="">All States</option>
+                {% for s in states %}
+                <option value="{{ s }}" {% if selected_state == s %}selected{% endif %}>{{ s }}</option>
+                {% endfor %}
+            </select>
+            <select name="district" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                <option value="">All Districts</option>
+                {% for d in districts %}
+                <option value="{{ d }}" {% if selected_district == d %}selected{% endif %}>{{ d }}</option>
+                {% endfor %}
+            </select>
+            <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" style="width:170px;" placeholder="Pincode / office...">
+            <button type="submit" class="btn btn-sm btn-light border rounded-3">Filter</button>
+        </form>
+    </div>
+
+    <div class="table-responsive d-none d-md-block">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead>
+                <tr>
+                    <th>Pincode</th>
+                    <th>Post Office</th>
+                    <th>District &amp; State</th>
+                    <th style="width: 120px;">Shipping (&#8377;)</th>
+                    <th style="width: 155px;">Est. Delivery</th>
+                    <th>Available</th>
+                    <th class="text-end">Save</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <form method="POST">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="update_single">
+                        <input type="hidden" name="pin_id" value="{{ row.id }}">
+                        <td><code>{{ row.pincode }}</code></td>
+                        <td class="fw-semibold">{{ row.office_name|default:"-" }}</td>
+                        <td class="text-muted">{{ row.district }}, {{ row.state }}</td>
+                        <td><input type="number" step="0.01" name="shipping_cost" value="{{ row.shipping_cost }}" class="form-control form-control-sm"></td>
+                        <td><input type="text" name="estimated_days" value="{{ row.estimated_days }}" class="form-control form-control-sm"></td>
+                        <td>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="is_available" {% if row.is_available %}checked{% endif %}>
+                            </div>
+                        </td>
+                        <td class="text-end">
+                            <button type="submit" class="btn btn-sm btn-danger px-3">Save</button>
+                        </td>
+                    </form>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-5">No deliverable addresses configured yet. Click "Edit PINs" on a product above to add deliverable PIN codes.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Mobile Cards -->
+    <div class="mobile-card-list d-md-none">
+        {% for row in rows %}
+        <div class="mobile-data-card">
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="update_single">
+                <input type="hidden" name="pin_id" value="{{ row.id }}">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <div class="fw-bold small"><code>{{ row.pincode }}</code> &middot; {{ row.office_name }}</div>
+                        <small class="text-muted">{{ row.district }}, {{ row.state }}</small>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" name="is_available" {% if row.is_available %}checked{% endif %}>
+                    </div>
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col-5">
+                        <label class="form-label text-muted mb-0" style="font-size:0.68rem;">Shipping (&#8377;)</label>
+                        <input type="number" step="0.01" name="shipping_cost" value="{{ row.shipping_cost }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-7">
+                        <label class="form-label text-muted mb-0" style="font-size:0.68rem;">Est. Delivery</label>
+                        <input type="text" name="estimated_days" value="{{ row.estimated_days }}" class="form-control form-control-sm">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-sm btn-danger w-100 fw-semibold">Save Pincode</button>
+            </form>
+        </div>
+        {% empty %}
+        <div class="text-center text-muted py-4 small">No deliverable addresses configured yet.</div>
+        {% endfor %}
+    </div>
+
+    <div class="p-3 border-top bg-light small text-muted">
+        <strong>Attribution (GODL-India):</strong> Pincode directory data sourced from the India Post Pincode Directory published on <a href="https://data.gov.in" target="_blank" rel="noopener noreferrer" class="text-danger text-decoration-none">data.gov.in</a> under the Government Open Data License - India (GODL).
+    </div>
+</div>
+
+{% include 'admin_panel/_product_pincode_modal.html' %}
+{% endblock %}

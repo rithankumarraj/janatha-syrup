@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Invoice #{{ order.order_number }}{% endblock %}
+
+{% block extra_css %}
+<style>
+@media print {
+    .top-bar, .navbar, footer, .no-print {
+        display: none !important;
+    }
+    body {
+        background: #fff !important;
+    }
+    .bill-card {
+        box-shadow: none !important;
+        border: 1px solid #ddd !important;
+    }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="section-padding">
+    <div class="container" style="max-width: 820px;">
+        <div class="d-flex justify-content-between align-items-center mb-3 no-print">
+            <a href="{% url 'profile' %}" class="btn btn-sm btn-light border rounded-3">
+                <i class="bi bi-arrow-left me-1"></i>Back to Profile
+            </a>
+            <button type="button" onclick="window.print()" class="btn btn-sm btn-primary-janatha px-3">
+                <i class="bi bi-printer me-1"></i>Print / Save PDF
+            </button>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-4 p-4 p-md-5 bill-card">
+            <!-- Header -->
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 pb-4 border-bottom">
+                <div>
+                    <img src="{% static 'images/logo.png' %}" alt="Janatha Syrup" style="height: 48px; width: auto;" class="mb-2">
+                    <div class="small text-muted" style="white-space: pre-line;">{{ site_settings.contact_address|default:"Janatha Syrup Manufacturing Co.\nTamil Nadu, India" }}</div>
+                    <div class="small text-muted">{{ site_settings.contact_phone|default:"+91 9566611866" }} &middot; {{ site_settings.contact_email|default:"info@janatasyrup.com" }}</div>
+                </div>
+                <div class="text-md-end">
+                    <h4 class="fw-bold text-danger mb-1">INVOICE / BILL</h4>
+                    <div class="small"><strong>Order #:</strong> {{ order.order_number }}</div>
+                    <div class="small text-muted"><strong>Date:</strong> {{ order.created_at|date:"d M Y, h:i A" }}</div>
+                    <div class="small text-muted"><strong>Payment:</strong> {{ order.get_payment_method_display }}</div>
+                    <span class="badge bg-light text-dark border mt-1">{{ order.get_status_display }}</span>
+                </div>
+            </div>
+
+            <!-- Customer Details -->
+            <div class="py-4 border-bottom">
+                <div class="small text-uppercase text-muted fw-bold mb-1">Billed &amp; Shipped To</div>
+                <div class="fw-bold">{{ order.full_name }}</div>
+                <div class="small text-muted">{{ order.email }} &middot; {{ order.phone }}</div>
+                <div class="small text-muted">{{ order.address }}, {{ order.city }}, {{ order.state }} - {{ order.pincode }}</div>
+            </div>
+
+            <!-- Items -->
+            <div class="table-responsive py-3">
+                <table class="table align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Product</th>
+                            <th class="text-center">Qty</th>
+                            <th class="text-end">Unit Price</th>
+                            <th class="text-end">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in items %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td>
+                                <div class="fw-semibold">{{ item.product_name }}</div>
+                                {% if item.product and item.product.tax_percent %}
+                                <small class="text-muted">Incl. {{ item.product.tax_percent }}% GST</small>
+                                {% endif %}
+                            </td>
+                            <td class="text-center">{{ item.quantity }}</td>
+                            <td class="text-end">₹{{ item.price|floatformat:2 }}</td>
+                            <td class="text-end fw-semibold">₹{{ item.subtotal|floatformat:2 }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Totals -->
+            <div class="row justify-content-end pt-3 border-top">
+                <div class="col-sm-6 col-md-5 small">
+                    <div class="d-flex justify-content-between py-1">
+                        <span class="text-muted">Items Subtotal</span>
+                        <span>₹{{ items_subtotal|floatformat:2 }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-1">
+                        <span class="text-muted">Packing &amp; Shipping</span>
+                        <span>₹{{ logistics_total|floatformat:2 }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-2 mt-1 border-top fs-6 fw-bold">
+                        <span>Grand Total</span>
+                        <span class="text-danger">₹{{ order.total|floatformat:2 }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="text-center text-muted small mt-4 pt-3 border-top">
+                Thank you for shopping with Janatha Syrup!
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
